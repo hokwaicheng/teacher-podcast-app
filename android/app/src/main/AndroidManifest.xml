@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- In-app update: hand the downloaded APK to the system installer.
+         The user still confirms the install and grants this per-app. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".PodcastApp"
@@ -34,6 +37,37 @@
                 <data android:scheme="teacherpod" />
             </intent-filter>
         </activity>
+
+        <!-- Shares the downloaded update APK (cacheDir/updates) with the
+             system installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- CLI/API playback control broadcasts (docs/CLI-API.md). -->
+        <receiver
+            android:name=".player.ControlReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hokwaicheng.teacherpodcast.PLAY" />
+                <action android:name="com.hokwaicheng.teacherpodcast.PAUSE" />
+                <action android:name="com.hokwaicheng.teacherpodcast.TOGGLE" />
+                <action android:name="com.hokwaicheng.teacherpodcast.NEXT" />
+                <action android:name="com.hokwaicheng.teacherpodcast.PREV" />
+                <action android:name="com.hokwaicheng.teacherpodcast.SEEK" />
+                <action android:name="com.hokwaicheng.teacherpodcast.SPEED" />
+                <action android:name="com.hokwaicheng.teacherpodcast.SLEEP" />
+                <action android:name="com.hokwaicheng.teacherpodcast.SEARCH" />
+                <action android:name="com.hokwaicheng.teacherpodcast.SUBSCRIBE" />
+                <action android:name="com.hokwaicheng.teacherpodcast.PLAY_EPISODE" />
+            </intent-filter>
+        </receiver>
 
         <!-- Media3 playback service: foreground notification, lock-screen and
              headset controls, screen-off playback. -->

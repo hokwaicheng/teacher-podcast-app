@@ -16,8 +16,12 @@ android {
         applicationId = "com.hokwaicheng.teacherpodcast"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
+        // Slim build: teacher's vivo X100S is arm64-v8a only.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     compileOptions {
@@ -31,7 +35,9 @@ android {
 
     buildTypes {
         release {
-            // Release signing arrives in ticket 8; keep R8 ready.
+            // Formal release signing arrives in ticket 8; debug signing
+            // keeps the slim build directly installable meanwhile.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

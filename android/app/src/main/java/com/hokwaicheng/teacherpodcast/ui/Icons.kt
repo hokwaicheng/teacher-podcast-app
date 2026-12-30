@@ -53,6 +53,12 @@ object AppIcons {
         "Refresh",
         "M17.65 6.35 A8 8 0 1 0 19.73 14 h-2.08 a6 6 0 1 1 -1.41 -6.24 L13 11 h7 V4 z",
     )
+    val Download = icon("Download", "M19 9 h-4 V3 H9 v6 H5 l7 7 z M5 18 v2 h14 v-2 z")
+    val Delete = icon(
+        "Delete",
+        "M6 19 a2 2 0 0 0 2 2 h8 a2 2 0 0 0 2 -2 V7 H6 z M19 4 h-3.5 l-1 -1 h-5 l-1 1 H5 v2 h14 z",
+    )
+    val Next = icon("Next", "M6 18 l8.5 -6 L6 6 z M16 6 h2 v12 h-2 z")
     val Timer = icon(
         "Timer",
         "M15 1 H9 v2 h6 z M12 22 a7 7 0 1 1 0 -14 a7 7 0 0 1 0 14 z " +

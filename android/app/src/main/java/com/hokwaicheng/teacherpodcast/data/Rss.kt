@@ -81,6 +81,7 @@ object Rss {
         var audioUrl = ""
         var imageUrl = ""
         var desc = ""
+        var link = ""
 
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
@@ -92,7 +93,7 @@ object Rss {
                         name == "item" -> {
                             inItem = true
                             title = ""; guid = ""; pubDate = 0L; durationSec = 0L
-                            audioUrl = ""; imageUrl = ""; desc = ""
+                            audioUrl = ""; imageUrl = ""; desc = ""; link = ""
                         }
                         name == "image" && !inItem && prefix.isEmpty() -> inChannelImage = true
                         name == "enclosure" && inItem -> {
@@ -125,7 +126,12 @@ object Rss {
                             if (!inItem && showAuthor.isEmpty()) showAuthor = text
                         }
                         name == "description" -> {
-                            val text = stripHtml(parser.nextText())
+                            val raw = parser.nextText()
+                            if (inItem && imageUrl.isEmpty()) {
+                                Regex("""<img[^>]+src="([^"]+)"""")
+                                    .find(raw)?.let { imageUrl = it.groupValues[1] }
+                            }
+                            val text = stripHtml(raw)
                             if (inItem) {
                                 if (desc.isEmpty()) desc = text
                             } else if (showDesc.isEmpty()) {
@@ -142,6 +148,7 @@ object Rss {
                             durationSec = parseDuration(parser.nextText())
                         name == "link" && inItem -> {
                             val text = parser.nextText().trim()
+                            if (link.isEmpty()) link = text
                             if (guid.isEmpty()) guid = text
                         }
                     }
@@ -150,6 +157,13 @@ object Rss {
                     when (parser.name) {
                         "item" -> {
                             inItem = false
+                            // Bilibili RSSHub items have no enclosure; the
+                            // video link becomes a resolvable bilibili:// URI.
+                            if (audioUrl.isEmpty()) {
+                                Regex("""bilibili\.com/video/(BV[0-9A-Za-z]+)""")
+                                    .find(link.ifEmpty { guid })
+                                    ?.let { audioUrl = "bilibili://video/" + it.groupValues[1] }
+                            }
                             if (audioUrl.isNotEmpty() && title.isNotEmpty()) {
                                 episodes.add(
                                     ParsedEpisode(

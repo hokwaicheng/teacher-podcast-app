@@ -41,3 +41,18 @@ fun greeting(hour: Int): String = when (hour) {
     in 14..17 -> "下午好，老师"
     else -> "晚上好，老师"
 }
+
+/** Played-at label: 今天 21:30 / 昨天 21:30 / 12月30日 21:30. */
+fun fmtPlayedAt(epochMs: Long): String {
+    if (epochMs <= 0) return ""
+    val cal = java.util.Calendar.getInstance()
+    val today = cal.get(java.util.Calendar.DAY_OF_YEAR) to cal.get(java.util.Calendar.YEAR)
+    cal.timeInMillis = epochMs
+    val day = cal.get(java.util.Calendar.DAY_OF_YEAR) to cal.get(java.util.Calendar.YEAR)
+    val time = SimpleDateFormat("HH:mm", Locale.US).format(Date(epochMs))
+    return when {
+        day == today -> "今天 $time"
+        day.first == today.first - 1 && day.second == today.second -> "昨天 $time"
+        else -> SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(Date(epochMs))
+    }
+}

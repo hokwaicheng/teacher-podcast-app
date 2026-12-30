@@ -330,6 +330,31 @@ fun PlayerScreen(state: AppState) {
                         )
                     }
                 }
+                if (playerState.hasNext) {
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedButton(
+                        onClick = { state.player.playNext() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Icon(AppIcons.Next, contentDescription = null, Modifier.size(28.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "下一期：${playerState.nextTitle}",
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "播完会自动连播下一期。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 Text(
                     text = "息屏、锁屏、通知栏和耳机线控都能控制播放。",
@@ -340,97 +365,97 @@ fun PlayerScreen(state: AppState) {
             }
         }
     }
+}
 
-    private fun kotlinx.coroutines.CoroutineScope.launchFavoriteToggle(
-        state: AppState,
-        episodeId: String,
-        isFavorite: Boolean,
+private fun kotlinx.coroutines.CoroutineScope.launchFavoriteToggle(
+    state: AppState,
+    episodeId: String,
+    isFavorite: Boolean,
+) {
+    launch {
+        state.repo.setFavorite(episodeId, !isFavorite)
+    }
+}
+
+@Composable
+private fun SeekButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    desc: String,
+    onClick: () -> Unit,
+) {
+    FilledIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(76.dp),
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
     ) {
-        launch {
-            state.repo.setFavorite(episodeId, !isFavorite)
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = desc, modifier = Modifier.size(40.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
+}
 
-    @Composable
-    private fun SeekButton(
-        label: String,
-        icon: androidx.compose.ui.graphics.vector.ImageVector,
-        desc: String,
-        onClick: () -> Unit,
-    ) {
-        FilledIconButton(
-            onClick = onClick,
-            modifier = Modifier.size(76.dp),
-            shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = desc, modifier = Modifier.size(40.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-    }
-
-    @Composable
-    private fun SleepTimerButton(
-        sleepAtMs: Long,
-        onPick: (Int) -> Unit,
-        modifier: Modifier = Modifier,
-    ) {
-        var expanded by remember { mutableStateOf(false) }
-        var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
-        LaunchedEffect(sleepAtMs) {
-            while (sleepAtMs > System.currentTimeMillis()) {
-                nowMs = System.currentTimeMillis()
-                kotlinx.coroutines.delay(15_000)
-            }
+@Composable
+private fun SleepTimerButton(
+    sleepAtMs: Long,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(sleepAtMs) {
+        while (sleepAtMs > System.currentTimeMillis()) {
             nowMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(15_000)
         }
-        val remainingMin = if (sleepAtMs > nowMs) {
-            ((sleepAtMs - nowMs + 59_999) / 60_000).toInt()
-        } else {
-            0
-        }
+        nowMs = System.currentTimeMillis()
+    }
+    val remainingMin = if (sleepAtMs > nowMs) {
+        ((sleepAtMs - nowMs + 59_999) / 60_000).toInt()
+    } else {
+        0
+    }
 
-        Box(modifier = modifier) {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp),
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                Icon(AppIcons.Timer, contentDescription = null, Modifier.size(28.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (remainingMin > 0) "定时 ${remainingMin}分钟后停" else "定时关闭",
-                    style = MaterialTheme.typography.titleMedium,
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Icon(AppIcons.Timer, contentDescription = null, Modifier.size(28.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (remainingMin > 0) "定时 ${remainingMin}分钟后停" else "定时关闭",
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            listOf(0, 15, 30, 45, 60).forEach { minutes ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = if (minutes == 0) "关闭定时" else "$minutes 分钟后停",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    },
+                    onClick = {
+                        onPick(minutes)
+                        expanded = false
+                    },
+                    modifier = Modifier.heightIn(min = 60.dp),
                 )
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                listOf(0, 15, 30, 45, 60).forEach { minutes ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = if (minutes == 0) "关闭定时" else "$minutes 分钟后停",
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        },
-                        onClick = {
-                            onPick(minutes)
-                            expanded = false
-                        },
-                        modifier = Modifier.heightIn(min = 60.dp),
-                    )
-                }
             }
         }
     }

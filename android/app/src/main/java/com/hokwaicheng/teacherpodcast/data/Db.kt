@@ -40,6 +40,11 @@ data class EpisodeEntity(
     val played: Boolean = false,
     val favorite: Boolean = false,
     val lastPlayedAt: Long = 0,
+    /** Offline download: local file path, empty when not downloaded. */
+    val downloadPath: String = "",
+    /** 0 none, 1 downloading, 2 done, 3 failed. */
+    val downloadState: Int = 0,
+    val downloadBytes: Long = 0,
 )
 
 data class ShowCount(val showUrl: String, val count: Int)
@@ -70,6 +75,20 @@ interface PodcastDao {
     @Query("SELECT * FROM episodes WHERE favorite = 1 ORDER BY pubDate DESC")
     fun favorites(): Flow<List<EpisodeEntity>>
 
+    /** Playback history: everything ever played, most recent first. */
+    @Query(
+        "SELECT * FROM episodes WHERE lastPlayedAt > 0 " +
+            "ORDER BY lastPlayedAt DESC LIMIT 200",
+    )
+    fun history(): Flow<List<EpisodeEntity>>
+
+    /** Removing a history entry also resets its resume position. */
+    @Query("UPDATE episodes SET lastPlayedAt = 0, positionMs = 0 WHERE id = :id")
+    suspend fun clearHistoryEntry(id: String)
+
+    @Query("UPDATE episodes SET lastPlayedAt = 0, positionMs = 0 WHERE lastPlayedAt > 0")
+    suspend fun clearHistory()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertShow(show: ShowEntity)
 
@@ -84,13 +103,40 @@ interface PodcastDao {
 
     @Query("UPDATE episodes SET favorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: String, favorite: Boolean)
+
+    /** Downloaded (or downloading/failed) episodes, newest download first. */
+    @Query("SELECT * FROM episodes WHERE downloadState != 0 ORDER BY pubDate DESC")
+    fun downloads(): Flow<List<EpisodeEntity>>
+
+    @Query(
+        "UPDATE episodes SET downloadPath = :path, downloadState = :state, " +
+            "downloadBytes = :bytes WHERE id = :id",
+    )
+    suspend fun setDownload(id: String, path: String, state: Int, bytes: Long)
 }
 
 @Database(
     entities = [ShowEntity::class, EpisodeEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class PodcastDb : RoomDatabase() {
     abstract fun dao(): PodcastDao
+
+    companion object {
+        /** v2 adds offline-download columns; progress/history survive. */
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE episodes ADD COLUMN downloadPath TEXT NOT NULL DEFAULT ''",
+                )
+                db.execSQL(
+                    "ALTER TABLE episodes ADD COLUMN downloadState INTEGER NOT NULL DEFAULT 0",
+                )
+                db.execSQL(
+                    "ALTER TABLE episodes ADD COLUMN downloadBytes INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+    }
 }

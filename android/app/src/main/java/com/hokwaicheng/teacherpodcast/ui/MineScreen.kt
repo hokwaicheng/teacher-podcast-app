@@ -32,6 +32,8 @@ import com.hokwaicheng.teacherpodcast.AppState
 @Composable
 fun MineScreen(state: AppState) {
     val favorites by state.favorites.collectAsState()
+    val downloads by state.downloads.collectAsState()
+    val downloadProgress by state.downloadsManager.progress.collectAsState()
     val playerState by state.player.state.collectAsState()
 
     LazyColumn(
@@ -63,7 +65,7 @@ fun MineScreen(state: AppState) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 64.dp)
-                                .clickable { state.setThemeMode(mode) }
+                                .clickable { state.updateThemeMode(mode) }
                                 .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -117,6 +119,36 @@ fun MineScreen(state: AppState) {
         }
 
         item {
+            val done = downloads.filter { it.downloadState == 2 }
+            val totalMb = done.sumOf { it.downloadBytes } / 1024 / 1024
+            Text(
+                text = "已下载 ${done.size} 期 · 共 ${totalMb}MB",
+                style = MaterialTheme.typography.titleLarge,
+            )
+            if (downloads.isEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "在期数列表点下载图标，下载后断网也能听；在这里可删除下载。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        items(downloads, key = { "dl-" + it.id }) { episode ->
+            EpisodeRow(
+                episode = episode,
+                isCurrent = episode.id == playerState.episodeId,
+                isPlaying = episode.id == playerState.episodeId && playerState.isPlaying,
+                onClick = { state.playEpisode(episode, state.showTitleOf(episode.showUrl)) },
+                onToggleFavorite = { state.toggleFavorite(episode) },
+                downloadProgress = downloadProgress[episode.id],
+                onDownload = { state.downloadEpisode(episode) },
+                onDeleteDownload = { state.deleteDownload(episode) },
+            )
+        }
+
+        item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -127,12 +159,48 @@ fun MineScreen(state: AppState) {
                     Text(text = "关于", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "老师播客 v0.2.0。预置《欸！我說到哪裡了？》，" +
-                            "可粘 RSS 添加其他节目；进度存在手机本地，杀掉重开也能续播。" +
-                            "离线下载、搜节目名添加、应用内更新在后续版本。",
+                        text = "老师播客 v${state.currentVersion}。已预置多个节目和 B站历史 UP主，" +
+                            "可搜节目名订阅，也可粘 RSS / B站 / 喜马拉雅链接添加；" +
+                            "进度存在手机本地，杀掉重开也能续播。B站源可能不稳定。" +
+                            "打开应用会自动检查新版，也可在这里手动检查；" +
+                            "下载在应用内完成，安装最后一步需您点确认。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp)
+                            .clickable(enabled = !state.updateChecking) {
+                                state.checkForUpdate(manual = true)
+                            }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (state.updateChecking) "正在检查…" else "检查更新",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "当前 v${state.currentVersion}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    state.updateMessage?.let { msg ->
+                        if (!state.showUpdatePrompt) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
             Spacer(Modifier.width(0.dp))

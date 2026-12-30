@@ -31,7 +31,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,11 +46,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.hokwaicheng.teacherpodcast.AppState
 import com.hokwaicheng.teacherpodcast.data.EpisodeEntity
+import com.hokwaicheng.teacherpodcast.data.SearchResult
 import com.hokwaicheng.teacherpodcast.data.ShowEntity
 import java.util.Calendar
 import kotlinx.coroutines.launch
@@ -84,6 +89,8 @@ fun HomeScreen(state: AppState) {
     val shows by state.shows.collectAsState()
     val counts by state.episodeCounts.collectAsState()
     val continueEpisode by state.continueEpisode.collectAsState()
+    val history by state.history.collectAsState()
+    var confirmClearHistory by remember { mutableStateOf(false) }
     val refreshing by state.repo.refreshing.collectAsState()
     val countByUrl = counts.associate { it.showUrl to it.count }
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
@@ -204,6 +211,31 @@ fun HomeScreen(state: AppState) {
             }
         }
 
+        if (history.isNotEmpty()) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "最近播放",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { confirmClearHistory = true }) {
+                        Text("清空", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+            items(history, key = { "history-" + it.id }) { episode ->
+                HistoryRow(
+                    state = state,
+                    episode = episode,
+                    onClick = {
+                        state.playEpisode(episode, state.showTitleOf(episode.showUrl))
+                    },
+                    onDelete = { state.deleteHistoryEntry(episode) },
+                )
+            }
+        }
+
         item {
             Text(text = "我的节目", style = MaterialTheme.typography.titleLarge)
         }
@@ -230,10 +262,93 @@ fun HomeScreen(state: AppState) {
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "粘贴 RSS 地址即可订阅（搜节目名添加在后续版本）。",
+                text = "可搜节目名订阅，也可粘 RSS / B站 UP主链接 / 喜马拉雅专辑链接。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+
+    if (confirmClearHistory) {
+        AlertDialog(
+            onDismissRequest = { confirmClearHistory = false },
+            title = { Text("清空播放历史？") },
+            text = {
+                Text(
+                    "最近播放记录会全部删掉，各期的续播进度也会清零；" +
+                        "收藏和节目订阅不受影响。",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.clearHistory()
+                    confirmClearHistory = false
+                }) { Text("清空", style = MaterialTheme.typography.titleMedium) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearHistory = false }) {
+                    Text("取消", style = MaterialTheme.typography.titleMedium)
+                }
+            },
+        )
+    }
+}
+
+/** One playback-history row: tap resumes, X removes the entry. */
+@Composable
+private fun HistoryRow(
+    state: AppState,
+    episode: EpisodeEntity,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoverImage(episode.imageUrl, 56.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = episode.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                val remainingMs =
+                    (episode.durationSec * 1000 - episode.positionMs).coerceAtLeast(0)
+                val progressText = when {
+                    episode.played || remainingMs == 0L && episode.durationSec > 0 ->
+                        "已听完"
+                    episode.positionMs > 0 ->
+                        "听到 ${fmtClock(episode.positionMs)} · 剩余 ${fmtClock(remainingMs)}"
+                    else -> "未开始"
+                }
+                Text(
+                    text = "${state.showTitleOf(episode.showUrl)} · " +
+                        "${fmtPlayedAt(episode.lastPlayedAt)} · $progressText",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.size(56.dp)) {
+                Icon(
+                    imageVector = AppIcons.Close,
+                    contentDescription = "删除这条历史",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
         }
     }
 }
@@ -309,6 +424,7 @@ private fun ShowListScreen(state: AppState) {
     val counts by state.episodeCounts.collectAsState()
     val refreshing by state.repo.refreshing.collectAsState()
     val countByUrl = counts.associate { it.showUrl to it.count }
+    var query by remember { mutableStateOf(state.searchQuery) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -316,6 +432,80 @@ private fun ShowListScreen(state: AppState) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { Text(text = "节目", style = MaterialTheme.typography.headlineMedium) }
+
+        // Search-by-name entry, right at the top of the Shows tab.
+        item {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = {
+                            Text("搜节目名，如：半拿铁", style = MaterialTheme.typography.bodyLarge)
+                        },
+                        leadingIcon = {
+                            Icon(AppIcons.Search, contentDescription = null, Modifier.size(28.dp))
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = { state.searchShows(query) },
+                        ),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Button(
+                        onClick = { state.searchShows(query) },
+                        enabled = !state.searching && query.isNotBlank(),
+                        modifier = Modifier.heightIn(min = 64.dp),
+                    ) {
+                        Text("搜索", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "搜播客和喜马拉雅专辑，点订阅即可；B站 UP主请点下方添加节目粘链接。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (state.searching) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text("正在搜索…", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                state.searchMessage?.let { msg ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+
+        if (state.searchResults.isNotEmpty()) {
+            item {
+                Text(
+                    text = "搜索结果 ${state.searchResults.size} 个",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            items(state.searchResults, key = { it.feedUrl }) { result ->
+                SearchResultRow(
+                    result = result,
+                    subscribed = shows.any { it.rssUrl == result.feedUrl },
+                    subscribing = state.subscribingFeed == result.feedUrl,
+                    onSubscribe = { state.subscribeSearchResult(result) },
+                )
+            }
+        }
+
+        item { Text(text = "已订阅 ${shows.size} 个", style = MaterialTheme.typography.titleLarge) }
         items(shows, key = { it.rssUrl }) { show ->
             ShowRow(
                 show = show,
@@ -333,7 +523,61 @@ private fun ShowListScreen(state: AppState) {
             ) {
                 Icon(AppIcons.Add, contentDescription = null, Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(text = "添加节目", style = MaterialTheme.typography.titleMedium)
+                Text(text = "添加节目（RSS / B站 / 喜马拉雅链接）", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchResultRow(
+    result: SearchResult,
+    subscribed: Boolean,
+    subscribing: Boolean,
+    onSubscribe: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoverImage(result.artworkUrl, 64.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = result.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = listOf(result.author, result.source, "${result.episodeCount} 期")
+                        .filter { it.isNotEmpty() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Button(
+                onClick = onSubscribe,
+                enabled = !subscribed && !subscribing,
+                modifier = Modifier.heightIn(min = 60.dp),
+            ) {
+                Text(
+                    text = when {
+                        subscribed -> "已订阅"
+                        subscribing -> "订阅中…"
+                        else -> "订阅"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
     }
@@ -356,6 +600,14 @@ private fun EpisodeListScreen(state: AppState, showUrl: String) {
     }
     val isRefreshing = showUrl in refreshing
     val error = errors[showUrl]
+    val downloadProgress by state.downloadsManager.progress.collectAsState()
+
+    // Presets are subscription entries only: fetch episodes on first open.
+    LaunchedEffect(showUrl) {
+        if (episodes.isEmpty() && !isRefreshing) {
+            state.repo.refreshInBackground(showUrl)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -490,6 +742,9 @@ private fun EpisodeListScreen(state: AppState, showUrl: String) {
                                 state.playEpisode(episode, show?.title ?: "")
                             },
                             onToggleFavorite = { state.toggleFavorite(episode) },
+                            downloadProgress = downloadProgress[episode.id],
+                            onDownload = { state.downloadEpisode(episode) },
+                            onDeleteDownload = { state.deleteDownload(episode) },
                         )
                     }
                 }
@@ -505,6 +760,9 @@ fun EpisodeRow(
     isPlaying: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    downloadProgress: Float? = null,
+    onDownload: (() -> Unit)? = null,
+    onDeleteDownload: (() -> Unit)? = null,
 ) {
     Card(
         modifier = Modifier
@@ -533,6 +791,7 @@ fun EpisodeRow(
                 Spacer(Modifier.height(4.dp))
                 val status = when {
                     isPlaying -> "正在播放"
+                    episode.downloadState == 2 -> "已下载 · 离线可播"
                     episode.played -> "已听 ✓"
                     episode.positionMs > 5000 && episode.durationSec > 0 -> {
                         val pct = (episode.positionMs * 100 / (episode.durationSec * 1000))
@@ -546,6 +805,53 @@ fun EpisodeRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (onDownload != null) {
+                when {
+                    downloadProgress != null -> {
+                        Box(
+                            modifier = Modifier.size(52.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(
+                                progress = { downloadProgress },
+                                modifier = Modifier.size(30.dp),
+                                strokeWidth = 3.dp,
+                            )
+                        }
+                    }
+                    episode.downloadState == 2 -> {
+                        IconButton(
+                            onClick = { onDeleteDownload?.invoke() },
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Check,
+                                contentDescription = "已下载，点按删除下载",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                    }
+                    else -> {
+                        IconButton(onClick = onDownload, modifier = Modifier.size(52.dp)) {
+                            Icon(
+                                imageVector = AppIcons.Download,
+                                contentDescription = if (episode.downloadState == 3) {
+                                    "下载失败，点按重试"
+                                } else {
+                                    "下载这一期"
+                                },
+                                tint = if (episode.downloadState == 3) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                    }
+                }
             }
             IconButton(onClick = onToggleFavorite, modifier = Modifier.size(52.dp)) {
                 Icon(
@@ -576,7 +882,9 @@ fun AddShowDialog(state: AppState) {
         text = {
             Column {
                 Text(
-                    text = "粘贴节目的 RSS 地址，添加后出现在节目列表里。",
+                    text = "粘 RSS 地址、B站 UP主主页链接或 UID、喜马拉雅专辑链接，" +
+                        "添加后出现在节目列表里。B站源可能不稳定；" +
+                        "喜马拉雅付费专辑只播免费集。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -587,7 +895,7 @@ fun AddShowDialog(state: AppState) {
                         url = it
                         error = null
                     },
-                    placeholder = { Text("https://…/feed.xml") },
+                    placeholder = { Text("RSS / space.bilibili.com/… / ximalaya.com/album/…") },
                     singleLine = false,
                     maxLines = 3,
                     enabled = !busy,
@@ -624,7 +932,10 @@ fun AddShowDialog(state: AppState) {
                         busy = false
                         result.onSuccess {
                             state.showAddDialog = false
-                            state.openShow(url.trim())
+                            val normalized =
+                                com.hokwaicheng.teacherpodcast.data.Repo
+                                    .normalizeInput(url) ?: url.trim()
+                            state.openShow(normalized)
                         }.onFailure {
                             error = it.message ?: "添加失败"
                         }

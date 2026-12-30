@@ -22,6 +22,8 @@ class Repo(
     val episodeCounts: Flow<List<ShowCount>> = dao.episodeCounts()
     val continueListening: Flow<EpisodeEntity?> = dao.continueListening()
     val favorites: Flow<List<EpisodeEntity>> = dao.favorites()
+    val history: Flow<List<EpisodeEntity>> = dao.history()
+    val downloads: Flow<List<EpisodeEntity>> = dao.downloads()
 
     private val _refreshing = MutableStateFlow<Set<String>>(emptySet())
     val refreshing: StateFlow<Set<String>> = _refreshing
@@ -34,27 +36,28 @@ class Repo(
 
     suspend fun episode(id: String): EpisodeEntity? = dao.episode(id)
 
-    /** First launch: seed the preset show, then refresh everything stale. */
-    fun start() {
+    /**
+     * Seed preset subscriptions (entry only; episodes fetch on open,
+     * never bundled in the APK), then refresh shows that already have
+     * cached episodes and are stale. The original preset also
+     * auto-refreshes so first launch shows its episodes.
+     */
+    fun start(seedPresets: Boolean) {
         scope.launch {
-            val existing = dao.shows().first()
-            if (existing.isEmpty()) {
-                dao.upsertShow(
-                    ShowEntity(
-                        rssUrl = PRESET_RSS,
-                        title = "欸！我說到哪裡了？",
-                        author = "王偉忠｜中廣流行網",
-                        imageUrl = "",
-                        description = "",
-                        addedAt = System.currentTimeMillis(),
-                        lastRefresh = 0,
-                    ),
-                )
+            if (seedPresets) {
+                val existing = dao.shows().first().map { it.rssUrl }.toSet()
+                val now = System.currentTimeMillis()
+                PRESETS.filter { it.rssUrl !in existing }.forEachIndexed { i, preset ->
+                    dao.upsertShow(preset.copy(addedAt = now + i))
+                }
             }
             val counts = dao.episodeCounts().first().associate { it.showUrl to it.count }
             val now = System.currentTimeMillis()
             dao.shows().first()
-                .filter { (counts[it.rssUrl] ?: 0) == 0 || now - it.lastRefresh > STALE_MS }
+                .filter {
+                    ((counts[it.rssUrl] ?: 0) > 0 && now - it.lastRefresh > STALE_MS) ||
+                        (it.rssUrl == PRESET_RSS && (counts[it.rssUrl] ?: 0) == 0)
+                }
                 .forEach { refresh(it.rssUrl) }
         }
     }
@@ -64,7 +67,13 @@ class Repo(
         if (rssUrl in _refreshing.value) return Result.failure(IllegalStateException("正在刷新"))
         _refreshing.value += rssUrl
         return try {
-            val feed = withContext(Dispatchers.IO) { Rss.fetchAndParse(rssUrl) }
+            val feed = withContext(Dispatchers.IO) {
+                if (Bilibili.isBilibiliShow(rssUrl)) {
+                    Bilibili.fetchFeed(rssUrl.removePrefix("bilibili://user/"))
+                } else {
+                    Rss.fetchAndParse(rssUrl)
+                }
+            }
             val now = System.currentTimeMillis()
             val existingShow = dao.shows().first().firstOrNull { it.rssUrl == rssUrl }
             dao.upsertShow(
@@ -95,6 +104,9 @@ class Repo(
                     played = prev?.played ?: false,
                     favorite = prev?.favorite ?: false,
                     lastPlayedAt = prev?.lastPlayedAt ?: 0,
+                    downloadPath = prev?.downloadPath ?: "",
+                    downloadState = prev?.downloadState ?: 0,
+                    downloadBytes = prev?.downloadBytes ?: 0,
                 )
             }
             // Chunked upsert keeps each transaction small for 787 rows.
@@ -110,12 +122,15 @@ class Repo(
         }
     }
 
-    /** Add a subscription by pasted RSS URL; validates by fetching it. */
+    /**
+     * Add a subscription from pasted input: RSS URL, Bilibili space
+     * link / UID, or Ximalaya album link. Validates by fetching it.
+     */
     suspend fun addShow(rawUrl: String): Result<String> {
-        val url = rawUrl.trim()
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            return Result.failure(IllegalStateException("地址要以 http:// 或 https:// 开头"))
-        }
+        val url = normalizeInput(rawUrl)
+            ?: return Result.failure(
+                IllegalStateException("没认出这个地址：可粘 RSS、B站 UP主主页链接/UID、喜马拉雅专辑链接"),
+            )
         if (dao.shows().first().any { it.rssUrl == url }) {
             return Result.failure(IllegalStateException("这个节目已经订阅了"))
         }
@@ -132,9 +147,94 @@ class Repo(
 
     suspend fun setFavorite(id: String, favorite: Boolean) = dao.setFavorite(id, favorite)
 
+    suspend fun clearHistoryEntry(id: String) = dao.clearHistoryEntry(id)
+
+    suspend fun clearHistory() = dao.clearHistory()
+
+    suspend fun setDownload(id: String, path: String, state: Int, bytes: Long) =
+        dao.setDownload(id, path, state, bytes)
+
+    /** Episodes of one show in list order (newest first), for queue building. */
+    suspend fun episodesOnce(showUrl: String): List<EpisodeEntity> =
+        dao.episodesOnce(showUrl).sortedByDescending { it.pubDate }
+
     companion object {
         const val PRESET_RSS =
             "https://feed.firstory.me/rss/user/cl11qxv0101fe0h1jgg2zc2n2"
         private const val STALE_MS = 6 * 60 * 60 * 1000L
+
+        /** Normalize pasted input to a stored show URL, or null. */
+        fun normalizeInput(raw: String): String? {
+            val text = raw.trim()
+            Bilibili.parseUid(text)?.let { return Bilibili.showUrl(it) }
+            Regex("""ximalaya\.com/album/(\d+)""").find(text)?.let {
+                return "https://www.ximalaya.com/album/${it.groupValues[1]}.xml"
+            }
+            if (text.startsWith("https://") || text.startsWith("http://")) {
+                // Android blocks cleartext; known feeds all serve https.
+                return text.replaceFirst("http://", "https://")
+            }
+            return null
+        }
+
+        private fun preset(rssUrl: String, title: String, author: String) = ShowEntity(
+            rssUrl = rssUrl,
+            title = title,
+            author = author,
+            imageUrl = "",
+            description = "",
+            addedAt = 0,
+            lastRefresh = 0,
+        )
+
+        /**
+         * Preset subscriptions verified 2026-12-31 (RSS fetchable,
+         * episode counts normal). 忽左忽右 uses the Ximalaya album
+         * feed because its xyzfm feed redirects to an HTML page.
+         */
+        val PRESETS = listOf(
+            preset(PRESET_RSS, "欸！我說到哪裡了？", "王偉忠｜中廣流行網"),
+            preset(
+                "https://feed.firstory.me/rss/user/cmjaz594i0000hdvpdpnd4fw8",
+                "百靈果 News", "Bailingguo News",
+            ),
+            preset(
+                "https://feed.firstory.me/rss/user/ckga7ibs77fgl0875bxwgl0y0",
+                "唐陽雞酒屋", "唐綺陽",
+            ),
+            preset(
+                "https://feeds.soundon.fm/podcasts/954689a5-3096-43a4-a80b-7810b219cef3.xml",
+                "Gooaye 股癌", "謝孟恭",
+            ),
+            preset(
+                "https://feeds.soundon.fm/podcasts/ecd31076-d12d-46dc-ba11-32d24b41cca5.xml",
+                "呱吉", "呱吉",
+            ),
+            preset(
+                "https://proxy.wavpub.com/caffebreve.xml",
+                "半拿铁 | 商业沉浮录", "潇磊&刘飞",
+            ),
+            preset(
+                "https://feeds.danlirencomedy.com/xxlth.xml",
+                "谐星聊天会", "单立人喜剧",
+            ),
+            preset(
+                "https://www.ximalaya.com/album/5574153.xml",
+                "日谈公园", "日谈公园 · 喜马拉雅源",
+            ),
+            preset(
+                "https://www.ximalaya.com/album/12817863.xml",
+                "忽左忽右", "JustPod · 喜马拉雅源",
+            ),
+            preset(
+                "https://feeds.fireside.fm/stovol/rss",
+                "随机波动StochasticVolatility", "随机波动",
+            ),
+            // Bilibili history UP主 presets (source may be unstable).
+            preset(Bilibili.showUrl("3690981981423967"), "每天一点历史学", "B站 UP主 · 源可能不稳定"),
+            preset(Bilibili.showUrl("10698584"), "唠点历史", "B站 UP主 · 源可能不稳定"),
+            preset(Bilibili.showUrl("7481602"), "安州牧", "B站 UP主 · 源可能不稳定"),
+            preset(Bilibili.showUrl("23947287"), "小约翰可汗", "B站 UP主 · 源可能不稳定"),
+        )
     }
 }

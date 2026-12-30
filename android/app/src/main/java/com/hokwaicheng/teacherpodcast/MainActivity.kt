@@ -51,6 +51,7 @@ import com.hokwaicheng.teacherpodcast.ui.PlayerScreen
 import com.hokwaicheng.teacherpodcast.ui.ShowsScreen
 import com.hokwaicheng.teacherpodcast.ui.TeacherPodcastTheme
 import com.hokwaicheng.teacherpodcast.ui.ThemeMode
+import com.hokwaicheng.teacherpodcast.ui.UpdateDialog
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -109,10 +110,17 @@ class MainActivity : ComponentActivity() {
             "subscribe" -> {
                 val rss = uri.getQueryParameter("rss") ?: return
                 state.scope.launch {
-                    state.repo.addShow(rss).onSuccess { state.openShow(rss.trim()) }
+                    state.repo.addShow(rss).onSuccess {
+                        com.hokwaicheng.teacherpodcast.data.Repo
+                            .normalizeInput(rss)?.let { state.openShow(it) }
+                    }
                 }
             }
-            "search" -> state.tab = Tab.Shows
+            "search" -> {
+                state.tab = Tab.Shows
+                uri.getQueryParameter("q")?.takeIf { it.isNotBlank() }
+                    ?.let { state.searchShows(it) }
+            }
         }
     }
 }
@@ -200,6 +208,8 @@ private fun AppRoot(state: AppState) {
     if (state.showAddDialog) {
         AddShowDialog(state)
     }
+
+    UpdateDialog(state)
 }
 
 /** Slim now-playing bar above the tab bar; tap opens the player. */
