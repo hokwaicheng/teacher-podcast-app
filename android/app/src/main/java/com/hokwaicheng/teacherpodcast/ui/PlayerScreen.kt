@@ -17,6 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -68,6 +71,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PlayerScreen(state: AppState) {
     val playerState by state.player.state.collectAsState()
+    var showPicker by remember { mutableStateOf(false) }
     val continueEpisode by state.continueEpisode.collectAsState()
     val favorites by state.favorites.collectAsState()
 
@@ -495,6 +499,16 @@ fun PlayerScreen(state: AppState) {
                 }
                 // Favorite stays reachable without breaking the mockup row:
                 // tap the star line under tools.
+                Row(horizontalArrangement = Arrangement.Center) {
+                Text(
+                    text = "☰ 选期",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                        .clickable { showPicker = true }
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                )
                 Text(
                     text = if (isFavorite) "★ 已收藏" else "☆ 收藏这一期",
                     style = MaterialTheme.typography.bodyMedium,
@@ -507,6 +521,11 @@ fun PlayerScreen(state: AppState) {
                         }
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                 )
+                }
+                if (showPicker) {
+                    EpisodePickerDialog(state, playerState.episodeId,
+                        playerState.showTitle) { showPicker = false }
+                }
                 if (playerState.hasNext) {
                     Spacer(Modifier.height(16.dp))
                     OutlinedButton(
@@ -1264,4 +1283,61 @@ private fun fetchTranscript(url: String): List<Pair<Long, String>> {
     }
     flush()
     return out
+}
+
+@Composable
+private fun EpisodePickerDialog(
+    state: AppState,
+    currentId: String?,
+    showTitle: String,
+    onClose: () -> Unit,
+) {
+    val showUrl = currentId?.substringBeforeLast("|") ?: ""
+    val episodes by state.repo.episodes(showUrl)
+        .collectAsState(initial = emptyList())
+    val sorted = remember(episodes) { episodes.sortedByDescending { it.pubDate } }
+    val listState = rememberLazyListState()
+    LaunchedEffect(sorted) {
+        val i = sorted.indexOfFirst { it.id == currentId }
+        if (i > 0) listState.scrollToItem(i)
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("选期 · $showTitle（${sorted.size}）") },
+        text = {
+            LazyColumn(state = listState, modifier = Modifier.heightIn(max = 520.dp)) {
+                items(sorted, key = { it.id }) { ep ->
+                    val current = ep.id == currentId
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable {
+                                state.playEpisode(ep, showTitle, sorted)
+                                onClose()
+                            }
+                            .padding(vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = (if (current) "▶ " else "") + ep.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                            color = if (current) MaterialTheme.colorScheme.secondary
+                            else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = fmtDate(ep.pubDate) +
+                                if (ep.played) " · 已听" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    HorizontalDivider()
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onClose) { Text("关闭") }
+        },
+    )
 }

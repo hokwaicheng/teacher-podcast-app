@@ -9,6 +9,10 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.25", "2027-01-01",
+            "播放器加「选期」：不用回节目页，直接挑任意一期播。",
+        ),
+        ChangelogEntry(
             "0.3.24", "2027-01-01",
             "小宇宙源被白名单拦截，自我进化论等 7 个节目换喜马拉雅源。",
         ),
