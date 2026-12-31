@@ -88,6 +88,8 @@ class PlayerController(
     private val resolvedStreams = mutableMapOf<String, String>()
     private var pausedAtMs = 0L
     private var outroHandledFor: String? = null
+    /** Episode id already auto-retried once after a stream error. */
+    private var streamRetriedFor: String? = null
     // 我播过计数: only after 30 s of actual playing, once per start,
     // so tap retries / failed starts never inflate the count.
     private var countCandidateId: String? = null
@@ -178,6 +180,23 @@ class PlayerController(
                 androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
                     "播放失败：这个音频格式手机解不了。"
                 else -> "播放失败（${error.errorCodeName}），点重试或换一期。"
+            }
+            // Bilibili/YouTube stream URLs expire and are IP-bound;
+            // a cached one fails as "network cannot connect".
+            // Re-resolve and restart once automatically.
+            val failedId = controller?.currentMediaItem?.mediaId
+            val failedEp = queueEpisodes.firstOrNull { it.id == failedId }
+            if (failedEp != null && streamRetriedFor != failedId &&
+                (Bilibili.isBilibiliAudio(failedEp.audioUrl) ||
+                    YouTube.isYouTubeAudio(failedEp.audioUrl))
+            ) {
+                streamRetriedFor = failedId
+                resolvedStreams.remove(failedId)
+                val last = lastRequested
+                if (last != null && last.episode.id == failedId) {
+                    playEpisode(last.episode, last.showTitle, last.autoTail, last.upNext)
+                    return
+                }
             }
             _state.value = _state.value.copy(errorMessage = msg, buffering = false)
             // Stay on the failed episode with the error shown instead
@@ -788,6 +807,20 @@ class PlayerController(
         if (player == null) {
             pendingPlay = lastRequested
             connect()
+            return
+        }
+        val curEp = queueEpisodes.firstOrNull {
+            it.id == player.currentMediaItem?.mediaId
+        }
+        if (curEp != null &&
+            (Bilibili.isBilibiliAudio(curEp.audioUrl) ||
+                YouTube.isYouTubeAudio(curEp.audioUrl)) &&
+            lastRequested?.episode?.id == curEp.id
+        ) {
+            streamRetriedFor = null
+            resolvedStreams.remove(curEp.id)
+            val last = lastRequested!!
+            playEpisode(last.episode, last.showTitle, last.autoTail, last.upNext)
             return
         }
         if (player.currentMediaItem == null && lastRequested != null) {
