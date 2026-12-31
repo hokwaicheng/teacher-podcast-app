@@ -12,6 +12,8 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.hokwaicheng.teacherpodcast.data.Downloads
 import com.hokwaicheng.teacherpodcast.data.EpisodeEntity
 import com.hokwaicheng.teacherpodcast.data.PodcastSearch
+import com.hokwaicheng.teacherpodcast.data.ParsedFeed
+import com.hokwaicheng.teacherpodcast.data.Rss
 import com.hokwaicheng.teacherpodcast.data.SearchResult
 import com.hokwaicheng.teacherpodcast.data.PodcastDb
 import com.hokwaicheng.teacherpodcast.data.QueueRow
@@ -231,6 +233,18 @@ class AppState(context: Context) {
     var subscribingFeed by mutableStateOf<String?>(null)
         private set
 
+    // Search-result preview: tap a result to read the show intro and
+    // recent episodes before deciding to subscribe (teacher request
+    // 2026-12-31). Fetches the feed without subscribing.
+    var previewResult by mutableStateOf<SearchResult?>(null)
+        private set
+    var previewFeed by mutableStateOf<ParsedFeed?>(null)
+        private set
+    var previewLoading by mutableStateOf(false)
+        private set
+    var previewError by mutableStateOf<String?>(null)
+        private set
+
     // In-app update (GitHub Releases). Checked once at startup and on
     // demand from the Mine tab; the system installer still needs the
     // teacher's final tap, Android does not allow silent self-update.
@@ -430,13 +444,36 @@ class AppState(context: Context) {
         }
     }
 
+    fun openPreview(result: SearchResult) {
+        previewResult = result
+        previewFeed = null
+        previewError = null
+        previewLoading = true
+        scope.launch {
+            val fetched = runCatching {
+                withContext(Dispatchers.IO) { Rss.fetchAndParse(result.feedUrl) }
+            }
+            if (previewResult?.feedUrl != result.feedUrl) return@launch
+            previewLoading = false
+            fetched.onSuccess { previewFeed = it }
+                .onFailure { previewError = it.message ?: "抓取失败，请检查网络" }
+        }
+    }
+
+    fun closePreview() {
+        previewResult = null
+        previewFeed = null
+        previewError = null
+        previewLoading = false
+    }
+
     fun subscribeSearchResult(result: SearchResult) {
         if (subscribingFeed != null) return
         subscribingFeed = result.feedUrl
         scope.launch {
             val added = repo.addShow(result.feedUrl)
             subscribingFeed = null
-            added.onSuccess { openShow(result.feedUrl) }
+            added.onSuccess { closePreview(); openShow(result.feedUrl) }
                 .onFailure { searchMessage = it.message ?: "订阅失败" }
         }
     }

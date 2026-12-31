@@ -605,10 +605,122 @@ private fun ShowRow(
 @Composable
 fun ShowsScreen(state: AppState) {
     val selected = state.selectedShowUrl
-    if (selected == null) {
-        ShowListScreen(state)
-    } else {
-        EpisodeListScreen(state, selected)
+    when {
+        state.previewResult != null -> SearchPreviewScreen(state)
+        selected == null -> ShowListScreen(state)
+        else -> EpisodeListScreen(state, selected)
+    }
+}
+
+/** Preview a search result before subscribing: intro + recent episodes. */
+@Composable
+private fun SearchPreviewScreen(state: AppState) {
+    val result = state.previewResult ?: return
+    val feed = state.previewFeed
+    val shows by state.shows.collectAsState()
+    val subscribed = shows.any { it.rssUrl == result.feedUrl }
+    val subscribing = state.subscribingFeed == result.feedUrl
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 26.dp),
+    ) {
+        item {
+            Text(
+                text = "‹ 返回搜索结果",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.heightIn(min = 48.dp)
+                    .clickable { state.closePreview() }
+                    .padding(vertical = 12.dp),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CoverImage(
+                    feed?.imageUrl?.ifEmpty { result.artworkUrl } ?: result.artworkUrl,
+                    84.dp,
+                )
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = feed?.title?.ifEmpty { result.title } ?: result.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = listOf(
+                            feed?.author?.ifEmpty { result.author } ?: result.author,
+                            result.source,
+                            feed?.let { "${it.episodes.size} 期" }
+                                ?: "${result.episodeCount} 期",
+                        ).filter { it.isNotEmpty() }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = { state.subscribeSearchResult(result) },
+                enabled = !subscribed && !subscribing,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shape = RoundedCornerShape(99.dp),
+            ) {
+                Text(
+                    text = when {
+                        subscribed -> "已订阅"
+                        subscribing -> "订阅中…"
+                        else -> "订阅这个节目"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            when {
+                state.previewLoading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("正在抓节目简介…", style = MaterialTheme.typography.bodyMedium)
+                }
+                state.previewError != null -> Text(
+                    text = "简介抓取失败：${state.previewError}。仍可直接订阅。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                feed != null && feed.description.isNotBlank() -> {
+                    SectionHeader("节目简介")
+                    Text(
+                        text = feed.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+        if (feed != null && feed.episodes.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(18.dp))
+                SectionHeader("最近 ${minOf(10, feed.episodes.size)} 期")
+            }
+            items(feed.episodes.take(10)) { ep ->
+                Column(modifier = Modifier.padding(vertical = 10.dp)) {
+                    Text(
+                        text = displayTitle(ep.title, feed.title),
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = listOf(
+                            if (ep.pubDate > 0) fmtDate(ep.pubDate) else "",
+                            if (ep.durationSec > 0) fmtDuration(ep.durationSec) else "",
+                        ).filter { it.isNotEmpty() }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Hairline()
+            }
+        }
     }
 }
 
@@ -671,7 +783,7 @@ private fun ShowListScreen(state: AppState) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "搜播客和喜马拉雅专辑，点订阅即可；B站 UP主请点下方添加节目粘链接。",
+                    text = "搜播客和喜马拉雅专辑，点节目先看简介，点订阅直接加；B站 UP主请点下方添加节目粘链接。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -739,6 +851,7 @@ private fun ShowListScreen(state: AppState) {
                     subscribed = shows.any { it.rssUrl == result.feedUrl },
                     subscribing = state.subscribingFeed == result.feedUrl,
                     onSubscribe = { state.subscribeSearchResult(result) },
+                    onPreview = { state.openPreview(result) },
                 )
             }
         }
@@ -787,10 +900,13 @@ private fun SearchResultRow(
     subscribed: Boolean,
     subscribing: Boolean,
     onSubscribe: () -> Unit,
+    onPreview: () -> Unit,
 ) {
     Column {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth()
+                .clickable { onPreview() }
+                .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CoverImage(result.artworkUrl, 52.dp)

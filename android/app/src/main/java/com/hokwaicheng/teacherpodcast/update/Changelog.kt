@@ -9,6 +9,11 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.12", "2026-12-31",
+            "搜索结果点节目可先看简介：封面、作者、期数、节目介绍和最近 10 期，" +
+                "看完再决定订不订；订阅按钮照旧可直接点。",
+        ),
+        ChangelogEntry(
             "0.3.11", "2026-12-31",
             "预置新增三个数学节目：大老李聊数学、翻轉數學、下班後的數學教室，" +
                 "更新后自动进订阅。",
