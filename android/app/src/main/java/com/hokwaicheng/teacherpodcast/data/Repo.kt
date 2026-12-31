@@ -40,6 +40,12 @@ class Repo(
         dao.insertNote(NoteEntity(episodeId = episodeId, positionMs = positionMs,
             text = text, createdAt = System.currentTimeMillis()))
     suspend fun deleteNote(id: Long) = dao.deleteNote(id)
+
+    /** Unsubscribe: remove the show and its episodes (teacher, 2027-01-01). */
+    suspend fun unsubscribe(rssUrl: String) {
+        dao.deleteEpisodesOfShow(rssUrl)
+        dao.deleteShow(rssUrl)
+    }
     suspend fun showOnce(rssUrl: String): ShowEntity? = dao.showOnce(rssUrl)
     suspend fun updateShowSettings(rssUrl: String, speed: Float, intro: Int, outro: Int) =
         dao.updateShowSettings(rssUrl, speed, intro, outro)

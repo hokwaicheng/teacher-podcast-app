@@ -219,6 +219,12 @@ interface PodcastDao {
     @Query("DELETE FROM episodes WHERE id = :id")
     suspend fun deleteEpisode(id: String)
 
+    @Query("DELETE FROM shows WHERE rssUrl = :rssUrl")
+    suspend fun deleteShow(rssUrl: String)
+
+    @Query("DELETE FROM episodes WHERE showUrl = :rssUrl")
+    suspend fun deleteEpisodesOfShow(rssUrl: String)
+
     @Query("UPDATE episodes SET hotViews = :views WHERE id = :id")
     suspend fun setHotViews(id: String, views: Long)
 

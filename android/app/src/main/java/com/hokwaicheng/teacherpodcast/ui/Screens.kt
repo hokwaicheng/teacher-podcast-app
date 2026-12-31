@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
@@ -73,6 +74,7 @@ import com.hokwaicheng.teacherpodcast.Tab
 import com.hokwaicheng.teacherpodcast.EpisodeSort
 import com.hokwaicheng.teacherpodcast.ShowSort
 import com.hokwaicheng.teacherpodcast.data.EpisodeEntity
+import com.hokwaicheng.teacherpodcast.data.Catalog
 import com.hokwaicheng.teacherpodcast.data.SearchResult
 import com.hokwaicheng.teacherpodcast.data.ShowEntity
 import java.util.Calendar
@@ -478,6 +480,84 @@ fun HomeScreen(state: AppState) {
                 }
             }
         }
+
+        // 按类发现 (teacher list 2027-01-01 + group consensus):
+        // region is a filter, content categories are the sections;
+        // tap a cover for the intro preview, subscribe there.
+        item {
+            var region by remember { mutableStateOf("全部") }
+            var expandedCat by remember { mutableStateOf<String?>(null) }
+            SectionHeader("按类发现", "${Catalog.entries.size} 个节目")
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("全部", "大陆", "台湾").forEach { r ->
+                    FilterChip(
+                        selected = region == r,
+                        onClick = { region = r },
+                        label = { Text(r) },
+                    )
+                }
+            }
+            val subscribedUrls = shows.map { it.rssUrl }.toSet()
+            Catalog.categories.forEach { cat ->
+                val entries = Catalog.entries.filter {
+                    it.category == cat && (region == "全部" || it.region == region)
+                }
+                if (entries.isEmpty()) return@forEach
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = cat,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = if (expandedCat == cat) "收起 ›" else "全部 ${entries.size} 个 ›",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.clickable {
+                            expandedCat = if (expandedCat == cat) null else cat
+                        }.padding(6.dp),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                val visible = if (expandedCat == cat) entries else entries.take(4)
+                visible.chunked(4).forEach { rowEntries ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        rowEntries.forEach { entry ->
+                            Column(
+                                modifier = Modifier.weight(1f)
+                                    .clickable { state.openCatalog(entry) },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                CoverImage(entry.artworkUrl, 72.dp)
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = entry.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    text = entry.region +
+                                        if (entry.feedUrl in subscribedUrls) " · 已订阅" else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        repeat(4 - rowEntries.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -661,20 +741,45 @@ private fun SearchPreviewScreen(state: AppState) {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = { state.subscribeSearchResult(result) },
-                enabled = !subscribed && !subscribing,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = RoundedCornerShape(99.dp),
-            ) {
-                Text(
-                    text = when {
-                        subscribed -> "已订阅"
-                        subscribing -> "订阅中…"
-                        else -> "订阅这个节目"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                )
+            val cat = state.previewCatalog
+            if (cat != null) {
+                val lines = listOf(
+                    cat.intro,
+                    listOf(cat.category, cat.region).joinToString(" · "),
+                    if (cat.duration.isNotEmpty()) "单集时长：${cat.duration}" else "",
+                    if (cat.frequency.isNotEmpty()) "更新频率：${cat.frequency}" else "",
+                    if (cat.transcript.isNotEmpty()) "文字稿：${cat.transcript}" else "",
+                ).filter { it.isNotEmpty() }
+                lines.forEach { line ->
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (subscribed) {
+                OutlinedButton(
+                    onClick = { state.unsubscribe(result.feedUrl) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shape = RoundedCornerShape(99.dp),
+                ) {
+                    Text("取消订阅", style = MaterialTheme.typography.titleMedium)
+                }
+            } else {
+                Button(
+                    onClick = { state.subscribeSearchResult(result) },
+                    enabled = !subscribing,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shape = RoundedCornerShape(99.dp),
+                ) {
+                    Text(
+                        text = if (subscribing) "订阅中…" else "订阅这个节目",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             }
             Spacer(Modifier.height(18.dp))
             when {

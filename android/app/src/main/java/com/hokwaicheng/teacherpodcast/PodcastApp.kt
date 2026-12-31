@@ -14,6 +14,7 @@ import com.hokwaicheng.teacherpodcast.data.EpisodeEntity
 import com.hokwaicheng.teacherpodcast.data.PodcastSearch
 import com.hokwaicheng.teacherpodcast.data.ParsedFeed
 import com.hokwaicheng.teacherpodcast.data.Rss
+import com.hokwaicheng.teacherpodcast.data.CatalogEntry
 import com.hokwaicheng.teacherpodcast.data.SearchResult
 import com.hokwaicheng.teacherpodcast.data.PodcastDb
 import com.hokwaicheng.teacherpodcast.data.QueueRow
@@ -237,6 +238,7 @@ class AppState(context: Context) {
     // recent episodes before deciding to subscribe (teacher request
     // 2026-12-31). Fetches the feed without subscribing.
     var previewResult by mutableStateOf<SearchResult?>(null)
+    var previewCatalog by mutableStateOf<CatalogEntry?>(null)
         private set
     var previewFeed by mutableStateOf<ParsedFeed?>(null)
         private set
@@ -475,7 +477,22 @@ class AppState(context: Context) {
         }
     }
 
+    fun openCatalog(entry: CatalogEntry) {
+        previewCatalog = entry
+        openPreview(
+            SearchResult(entry.name, "", entry.feedUrl, entry.artworkUrl, 0, entry.category),
+        )
+    }
+
+    fun unsubscribe(feedUrl: String) {
+        scope.launch {
+            repo.unsubscribe(feedUrl)
+            if (selectedShowUrl == feedUrl) selectedShowUrl = null
+        }
+    }
+
     fun closePreview() {
+        previewCatalog = null
         previewResult = null
         previewFeed = null
         previewError = null

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>老师播客 · 首页分类预览</title>
+<style>
+body{margin:0;background:#e9e4d8;font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:#26221c;padding:24px 14px 44px}
+h1{font-size:21px;margin:0 0 4px}.sub{color:#6d6656;font-size:13.5px;line-height:1.65;margin-bottom:18px;max-width:760px}
+.phone{max-width:420px;margin:0 auto;background:#faf7f0;border-radius:34px;padding:26px 22px 90px;box-shadow:0 8px 34px rgba(60,50,30,.16);position:relative}
+.fm{color:#b4552d;font-size:13px;letter-spacing:.14em;text-align:center;margin-bottom:14px}
+.cont{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid #ece4d4;border-radius:18px;padding:14px}
+.cont .cov{width:58px;height:58px;border-radius:12px;background:#2b2620;color:#f3ead9;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.cont b{font-size:16px;display:block;line-height:1.35}.cont span{font-size:12.5px;color:#8a8271}
+.play{margin-left:auto;width:46px;height:46px;border-radius:50%;background:#1d1a16;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}
+h2{font-size:17px;margin:24px 0 4px;display:flex;align-items:baseline;gap:8px}
+h2 small{font-size:12px;color:#a39a86;font-weight:400}
+h2 .more{margin-left:auto;font-size:13px;color:#b4552d;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 10px;margin-top:12px}
+.show{text-align:center}
+.show .cov{aspect-ratio:1;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#f7f0df;font-size:19px;font-weight:700;padding:6px;line-height:1.25}
+.show .name{font-size:12px;margin-top:6px;line-height:1.3;height:31px;overflow:hidden}
+.show .meta{font-size:10.5px;color:#a39a86}
+.chips{display:flex;gap:8px;overflow:hidden;margin-top:14px}
+.chip{flex:none;padding:7px 14px;border-radius:99px;border:1px solid #ddd2bd;font-size:13px;color:#6d6656;background:#fff}
+.chip.on{background:#1d1a16;color:#f7f0df;border-color:#1d1a16}
+.nav{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:16px 0 22px;border-top:1px solid #ece4d4;background:#faf7f0;border-radius:0 0 34px 34px;font-size:15px;color:#8a8271}
+.nav b{color:#26221c}
+.note{max-width:760px;margin:20px auto 0;font-size:13.5px;line-height:1.75;color:#4c463a}
+.note b{color:#26221c}
+</style></head><body>
+<h1>首页分类版预览</h1>
+<div class="sub">结构：继续收听在最上；下面按门别类横排节目，点封面先进简介预览页（就是刚做好的那个），看完再订阅；已订阅的打勾。分类横滑切换地区：全部 / 大陆 / 台湾 / 数学。</div>
+<div class="phone">
+<div class="fm">FM 103.3 · 老师电台</div>
+<div class="cont"><div class="cov">欸</div><div><b>沈伯洋：中共的統戰手法</b><span>欸！我說到哪裡了？ · 还剩 24 分钟</span></div><div class="play">▶</div></div>
+<div class="chips"><div class="chip on">全部</div><div class="chip">大陆</div><div class="chip">台湾</div><div class="chip">数学</div><div class="chip">我的订阅</div></div>
+
+<h2>成长与心理 <small>大陆</small><span class="more">全部 ›</span></h2>
+<div class="grid" id="g1"></div>
+<h2>商业与投资 <small>大陆</small><span class="more">全部 ›</span></h2>
+<div class="grid" id="g2"></div>
+<h2>历史社会文化 <small>大陆</small><span class="more">全部 ›</span></h2>
+<div class="grid" id="g3"></div>
+<h2>故事与纪实 <small>大陆</small><span class="more">全部 ›</span></h2>
+<div class="grid" id="g4"></div>
+<h2>喜剧闲聊 <small>大陆</small><span class="more">全部 ›</span></h2>
+<div class="grid" id="g5"></div>
+<h2>台湾热门 <span class="more">全部 ›</span></h2>
+<div class="grid" id="g6"></div>
+<h2>数学 <span class="more">全部 ›</span></h2>
+<div class="grid" id="g7"></div>
+<div class="nav"><b>首页</b><span>节目</span><span>播放器</span><span>我的</span></div>
+</div>
+<div class="note">
+<b>我的意见：</b>五十来个节目不要全预置进订阅——订阅列表会爆，首页网格也塞不下。做成「发现」分类区：节目先躺在分类里，点开看简介（时长、频率、文字稿情况写在简介页），喜欢再订阅。您现在已订阅的不动。<br>
+<b>源的问题：</b>大陆节目多数在小宇宙，官方 RSS 有的开有的不开，我逐个核实：能直连的直接订；只有小宇宙的走喜马拉雅/Apple 同名源；实在没有的标注「暂无源」不硬凑。台湾节目基本都有 RSS，好办。<br>
+<b>首页一屏原则：</b>继续收听 + 分类切换 + 每类只露 4 个（两行封面），点「全部」进该类完整列表，首页上下滑看各类。
+</div>
+<script>
+const P=["#7a4a2b","#2f5d50","#8c3b2e","#3d4a6b","#6b5a2e","#54386b","#2e6b6b","#7a2e4a"];
+const data={
+g1:[["自我进化论","月更"],["纵横四海","3-4小时"],["岩中花述","长访谈"],["随机波动","周更"]],
+g2:[["知行小酒馆","周更"],["无人知晓","有文稿"],["半拿铁","2-3小时"],["声动早咖啡","工作日更"]],
+g3:[["忽左忽右","周更"],["声东击西",""],["三联中读",""],["看理想电台",""]],
+g4:[["故事FM","一周三更"],["天才捕手FM",""],["硬核故事会",""],["老杨的犯罪故事",""]],
+g5:[["谐星聊天会",""],["无聊斋",""],["凹凸电波","周更"],["日谈公园",""]],
+g6:[["百靈果News",""],["股癌","一周两更"],["台灣通勤第一品牌",""],["敏迪選讀",""]],
+g7:[["大老李聊数学","197期"],["翻轉數學",""],["下班後的數學教室",""],["Cheers Media","YouTube"]]};
+for(const [id,rows] of Object.entries(data)){
+ document.getElementById(id).innerHTML=rows.map((r,i)=>{
+  const c=P[(r[0].charCodeAt(0)+i)%P.length];
+  return `<div class="show"><div class="cov" style="background:${c}">${r[0].slice(0,2)}</div><div class="name">${r[0]}</div><div class="meta">${r[1]}</div></div>`;
+ }).join("");
+}
+</script></body></html>
