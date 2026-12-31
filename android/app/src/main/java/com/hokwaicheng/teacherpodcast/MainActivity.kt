@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
@@ -204,29 +205,20 @@ private fun AppRoot(state: AppState) {
                 // Initial-pass passive observer: never consumes, so
                 // scrolls/sliders/chips keep working; fires mid-swipe.
                 .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val down = awaitPointerEvent(PointerEventPass.Initial)
-                            if (down.type != PointerEventType.Press) continue
-                            val start = down.changes.first().position
-                            var fired = false
-                            while (true) {
-                                val ev = awaitPointerEvent(PointerEventPass.Initial)
-                                val pos = ev.changes.first().position
-                                val dx = pos.x - start.x
-                                val dy = pos.y - start.y
-                                if (!fired && dx < -170f &&
-                                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
-                                ) {
-                                    fired = true
-                                    state.goBack()
-                                }
-                                if (ev.type == PointerEventType.Release ||
-                                    ev.type == PointerEventType.Exit
-                                ) break
-                            }
-                        }
-                    }
+                    // Battle-tested drag detector (the passive
+                    // observer never fired on the teacher's phone,
+                    // 2027-01-01). Child sliders/chips consume their
+                    // own horizontal drags first.
+                    var totalX = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalX = 0f },
+                        onDragEnd = {
+                            if (totalX < -160f) state.goBack()
+                        },
+                        onHorizontalDrag = { _, dragAmount ->
+                            totalX += dragAmount
+                        },
+                    )
                 },
             color = MaterialTheme.colorScheme.background,
         ) {

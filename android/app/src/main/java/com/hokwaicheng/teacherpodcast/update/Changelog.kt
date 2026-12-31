@@ -9,6 +9,10 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.19", "2027-01-01",
+            "左滑返回换成熟手势识别，全页面向左滑返回上一级。",
+        ),
+        ChangelogEntry(
             "0.3.18", "2027-01-01",
             "根治点播错位：点哪期播哪期，不再落后几期；续播位置过尾自动从头播。",
         ),
