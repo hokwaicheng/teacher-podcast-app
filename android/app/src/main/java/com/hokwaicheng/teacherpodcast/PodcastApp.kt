@@ -347,6 +347,17 @@ class AppState(context: Context) {
         prefs.edit().putString("theme_mode", mode.name).apply()
     }
 
+    /** Left-swipe back, every screen (teacher, 2026-12-31). */
+    fun goBack() {
+        when {
+            previewResult != null -> closePreview()
+            tab == Tab.Shows && selectedShowUrl != null -> selectedShowUrl = null
+            tab == Tab.Mine && showHistoryPage -> showHistoryPage = false
+            tab == Tab.Player -> tab = Tab.Shows
+            tab != Tab.Home -> tab = Tab.Home
+        }
+    }
+
     fun openShow(rssUrl: String) {
         selectedShowUrl = rssUrl
         tab = Tab.Shows
