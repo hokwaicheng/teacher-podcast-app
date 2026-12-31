@@ -254,8 +254,10 @@ class PlayerController(
             lastSavedPositionMs = -1L
             resolveUpcoming()
             val resume = mediaItem?.mediaId?.let { queuePositions[it] } ?: 0L
+            val realDuration = controller?.duration ?: 0L
             if (resume > 5_000 &&
-                controller?.currentMediaItem?.mediaId == mediaItem?.mediaId
+                controller?.currentMediaItem?.mediaId == mediaItem?.mediaId &&
+                (realDuration <= 0 || resume < realDuration - 15_000)
             ) {
                 controller?.seekTo(resume)
             }
@@ -533,11 +535,30 @@ class PlayerController(
     private fun resumePositionMs(episode: EpisodeEntity): Long {
         val pos = episode.positionMs.coerceAtLeast(0)
         val dur = episode.durationSec * 1000
-        return if (episode.played || (dur > 0 && pos >= dur - 10_000)) 0L else pos
+        // RSS durations can overstate the real stream by minutes.
+        // Resuming past the real end makes ExoPlayer auto-advance
+        // to the next episode — "tapped one, played another"
+        // (teacher, 2027-01-01). Restart instead when the saved
+        // position is in the last 10% or beyond the declared end.
+        return if (episode.played || pos == 0L) {
+            0L
+        } else if (dur > 0 && pos >= dur * 9 / 10) {
+            0L
+        } else {
+            pos
+        }
     }
 
-    /** Start exactly [episode] (items[0]) — shuffle off, repeat off,
-     *  and verify the player's current item id matches the tapped id. */
+    /**
+     * Start exactly [episode]. Root cause of the lag-by-three bug
+     * (teacher, 2027-01-01: tap 1 plays -3, tap 2 plays -2, ...):
+     * replacing the whole queue with setMediaItems while the old
+     * queue's current episode is also in the new list lets the
+     * player mask/keep the old current item, so playback walks the
+     * old queue one step per tap. Fix: stop + clear, start the
+     * tapped episode ALONE, then append the tail (append-only can
+     * never move the current item).
+     */
     private fun startItems(
         player: Player,
         items: List<EpisodeEntity>,
@@ -546,9 +567,10 @@ class PlayerController(
     ) {
         player.shuffleModeEnabled = false
         player.repeatMode = Player.REPEAT_MODE_OFF
-        player.setMediaItems(
-            items.map { mediaItem(it, showTitles[it.id] ?: showTitle) },
-            0,
+        player.stop()
+        player.clearMediaItems()
+        player.setMediaItem(
+            mediaItem(episode, showTitles[episode.id] ?: showTitle),
             resumePositionMs(episode),
         )
         try {
@@ -560,11 +582,25 @@ class PlayerController(
             )
             return
         }
-        if (player.currentMediaItem?.mediaId != episode.id) {
-            val idx = items.indexOfFirst { it.id == episode.id }
-            if (idx >= 0) player.seekTo(idx, resumePositionMs(episode))
-        }
         player.play()
+        val tail = items.drop(1)
+        if (tail.isNotEmpty()) {
+            scope.launch {
+                delay(800)
+                val p = controller ?: return@launch
+                if (p.currentMediaItem?.mediaId != episode.id) return@launch
+                val present = (0 until p.mediaItemCount)
+                    .map { p.getMediaItemAt(it).mediaId }.toSet()
+                val toAdd = tail.filter { it.id !in present }
+                if (toAdd.isNotEmpty()) {
+                    p.addMediaItems(
+                        toAdd.map { mediaItem(it, showTitles[it.id] ?: showTitle) },
+                    )
+                }
+                resolveUpcoming()
+                syncFromPlayer()
+            }
+        }
     }
 
     private fun resolveStream(audioUrl: String): Pair<String, Long> =
