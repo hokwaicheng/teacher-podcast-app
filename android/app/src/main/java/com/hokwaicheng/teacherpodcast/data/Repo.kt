@@ -17,13 +17,35 @@ import kotlinx.coroutines.withContext
 class Repo(
     private val dao: PodcastDao,
     private val scope: CoroutineScope,
+    /** YouTube views by episode guid for the preset show (hot sort). */
+    private val hotViewsByGuid: Map<String, Long> = emptyMap(),
+    /** Called when a refresh finds genuinely new episodes. */
+    private val onNewEpisodes: (showTitle: String, count: Int) -> Unit = { _, _ -> },
 ) {
+    val daoRef: PodcastDao = dao
     val shows: Flow<List<ShowEntity>> = dao.shows()
     val episodeCounts: Flow<List<ShowCount>> = dao.episodeCounts()
     val continueListening: Flow<EpisodeEntity?> = dao.continueListening()
     val favorites: Flow<List<EpisodeEntity>> = dao.favorites()
     val history: Flow<List<EpisodeEntity>> = dao.history()
     val downloads: Flow<List<EpisodeEntity>> = dao.downloads()
+    val queue: Flow<List<QueueRow>> = dao.queue()
+    val showLastPlayed: Flow<List<ShowCount>> = dao.showLastPlayed()
+    val newCounts: Flow<List<ShowCount>> = dao.newCounts()
+    val allNotes: Flow<List<NoteEntity>> = dao.allNotes()
+
+    fun searchEpisodes(q: String): Flow<List<EpisodeEntity>> = dao.searchEpisodes(q)
+    fun notes(episodeId: String): Flow<List<NoteEntity>> = dao.notes(episodeId)
+    suspend fun addNote(episodeId: String, positionMs: Long, text: String) =
+        dao.insertNote(NoteEntity(episodeId = episodeId, positionMs = positionMs,
+            text = text, createdAt = System.currentTimeMillis()))
+    suspend fun deleteNote(id: Long) = dao.deleteNote(id)
+    suspend fun showOnce(rssUrl: String): ShowEntity? = dao.showOnce(rssUrl)
+    suspend fun updateShowSettings(rssUrl: String, speed: Float, intro: Int, outro: Int) =
+        dao.updateShowSettings(rssUrl, speed, intro, outro)
+    fun markShowSeen(rssUrl: String) {
+        scope.launch { dao.markShowSeen(rssUrl, System.currentTimeMillis()) }
+    }
 
     private val _refreshing = MutableStateFlow<Set<String>>(emptySet())
     val refreshing: StateFlow<Set<String>> = _refreshing
@@ -55,8 +77,8 @@ class Repo(
             val now = System.currentTimeMillis()
             dao.shows().first()
                 .filter {
-                    ((counts[it.rssUrl] ?: 0) > 0 && now - it.lastRefresh > STALE_MS) ||
-                        (it.rssUrl == PRESET_RSS && (counts[it.rssUrl] ?: 0) == 0)
+                    ((counts[it.rssUrl] ?: 0L) > 0 && now - it.lastRefresh > STALE_MS) ||
+                        (it.rssUrl == PRESET_RSS && (counts[it.rssUrl] ?: 0L) == 0L)
                 }
                 .forEach { refresh(it.rssUrl) }
         }
@@ -85,14 +107,25 @@ class Repo(
                     description = feed.description,
                     addedAt = existingShow?.addedAt ?: now,
                     lastRefresh = now,
+                    speed = existingShow?.speed ?: 0f,
+                    skipIntroSec = existingShow?.skipIntroSec ?: 0,
+                    skipOutroSec = existingShow?.skipOutroSec ?: 0,
+                    lastSeenAt = existingShow?.lastSeenAt ?: 0,
                 ),
             )
-            val old = dao.episodesOnce(rssUrl).associateBy { it.id }
+            val oldRows = dao.episodesOnce(rssUrl)
+            val old = oldRows.associateBy { it.id }
+            // Identity is the RSS guid and never changes across
+            // refreshes: if a feed rewrites guids, match the previous
+            // row by title+pubDate and keep its id, so history /
+            // favorites / queue / progress stay attached to the same
+            // episode instead of pointing at a different one.
+            val oldByTitleDate = oldRows.associateBy { "${it.title}|${it.pubDate}" }
             val merged = feed.episodes.map { ep ->
-                val id = "$rssUrl|${ep.guid}"
-                val prev = old[id]
+                val guidId = "$rssUrl|${ep.guid}"
+                val prev = old[guidId] ?: oldByTitleDate["${ep.title}|${ep.pubDate}"]
                 EpisodeEntity(
-                    id = id,
+                    id = prev?.id ?: guidId,
                     showUrl = rssUrl,
                     title = ep.title,
                     pubDate = ep.pubDate,
@@ -107,10 +140,30 @@ class Repo(
                     downloadPath = prev?.downloadPath ?: "",
                     downloadState = prev?.downloadState ?: 0,
                     downloadBytes = prev?.downloadBytes ?: 0,
+                    playCount = prev?.playCount ?: 0,
+                    transcriptUrl = ep.transcriptUrl.ifEmpty { prev?.transcriptUrl ?: "" },
+                    hotViews = if (rssUrl == PRESET_RSS) {
+                        hotViewsByGuid[ep.guid] ?: prev?.hotViews ?: -1
+                    } else {
+                        prev?.hotViews ?: -1
+                    },
                 )
             }
             // Chunked upsert keeps each transaction small for 787 rows.
             merged.chunked(200).forEach { dao.upsertEpisodes(it) }
+            // Migration repair: drop stale duplicate rows (same
+            // title+pubDate, different id from an older guid scheme)
+            // so history can never resolve to a duplicate row. Rows
+            // whose episode left the feed entirely are kept.
+            val mergedIds = merged.map { it.id }.toSet()
+            val mergedKeys = merged.map { "${it.title}|${it.pubDate}" }.toSet()
+            oldRows.filter {
+                it.id !in mergedIds && "${it.title}|${it.pubDate}" in mergedKeys
+            }.forEach { dao.deleteEpisode(it.id) }
+            if (old.isNotEmpty()) {
+                val fresh = merged.count { it.id !in old }
+                if (fresh > 0) onNewEpisodes(feed.title, fresh)
+            }
             _errors.value -= rssUrl
             Result.success(feed.title)
         } catch (e: Exception) {
@@ -153,6 +206,35 @@ class Repo(
 
     suspend fun setDownload(id: String, path: String, state: Int, bytes: Long) =
         dao.setDownload(id, path, state, bytes)
+
+    /** Add to up-next queue; front=true inserts as the very next item. */
+    suspend fun addToQueue(episodeId: String, front: Boolean) {
+        val existing = dao.queueOnce()
+        val order = when {
+            existing.isEmpty() -> 1000L
+            front -> existing.first().sortOrder - 1000L
+            else -> existing.last().sortOrder + 1000L
+        }
+        dao.upsertQueue(QueueEntity(episodeId, order, System.currentTimeMillis()))
+    }
+
+    suspend fun removeFromQueue(episodeId: String) = dao.removeFromQueue(episodeId)
+
+    suspend fun clearQueue() = dao.clearQueue()
+
+    /** Move one queue entry up (dir=-1) or down (dir=1) by swapping orders. */
+    suspend fun moveInQueue(episodeId: String, dir: Int) {
+        val list = dao.queueOnce()
+        val i = list.indexOfFirst { it.episodeId == episodeId }
+        val j = i + dir
+        if (i < 0 || j < 0 || j >= list.size) return
+        dao.setQueueOrder(list[i].episodeId, list[j].sortOrder)
+        dao.setQueueOrder(list[j].episodeId, list[i].sortOrder)
+    }
+
+    suspend fun queueOnce(): List<QueueRow> = dao.queue().first()
+
+    suspend fun incrementPlayCount(id: String) = dao.incrementPlayCount(id)
 
     /** Episodes of one show in list order (newest first), for queue building. */
     suspend fun episodesOnce(showUrl: String): List<EpisodeEntity> =
@@ -229,6 +311,10 @@ class Repo(
             preset(
                 "https://feeds.fireside.fm/stovol/rss",
                 "随机波动StochasticVolatility", "随机波动",
+            ),
+            preset(
+                "https://feed.podbean.com/wangjupodcast/feed.xml",
+                "王志安的播客", "王志安 · 王局拍案",
             ),
             // Bilibili history UP主 presets (source may be unstable).
             preset(Bilibili.showUrl("3690981981423967"), "每天一点历史学", "B站 UP主 · 源可能不稳定"),

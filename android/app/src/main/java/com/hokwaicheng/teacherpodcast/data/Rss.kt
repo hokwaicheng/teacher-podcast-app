@@ -24,6 +24,7 @@ data class ParsedEpisode(
     val audioUrl: String,
     val imageUrl: String,
     val description: String,
+    val transcriptUrl: String = "",
 )
 
 /**
@@ -82,6 +83,7 @@ object Rss {
         var imageUrl = ""
         var desc = ""
         var link = ""
+        var transcriptUrl = ""
 
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
@@ -93,7 +95,7 @@ object Rss {
                         name == "item" -> {
                             inItem = true
                             title = ""; guid = ""; pubDate = 0L; durationSec = 0L
-                            audioUrl = ""; imageUrl = ""; desc = ""; link = ""
+                            audioUrl = ""; imageUrl = ""; desc = ""; link = ""; transcriptUrl = ""
                         }
                         name == "image" && !inItem && prefix.isEmpty() -> inChannelImage = true
                         name == "enclosure" && inItem -> {
@@ -125,17 +127,29 @@ object Rss {
                             val text = parser.nextText().trim()
                             if (!inItem && showAuthor.isEmpty()) showAuthor = text
                         }
-                        name == "description" -> {
+                        name == "description" ||
+                            (name == "encoded" && prefix == "content") ||
+                            (name == "summary" && prefix == "itunes") -> {
                             val raw = parser.nextText()
                             if (inItem && imageUrl.isEmpty()) {
                                 Regex("""<img[^>]+src="([^"]+)"""")
                                     .find(raw)?.let { imageUrl = it.groupValues[1] }
                             }
                             val text = stripHtml(raw)
+                            // Keep the longest variant: description /
+                            // content:encoded / itunes:summary differ
+                            // per platform (Ximalaya desc is the full
+                            // show notes, Firstory repeats the same).
                             if (inItem) {
-                                if (desc.isEmpty()) desc = text
+                                if (text.length > desc.length) desc = text
                             } else if (showDesc.isEmpty()) {
                                 showDesc = text
+                            }
+                        }
+                        name == "transcript" && prefix == "podcast" && inItem -> {
+                            val url = parser.getAttributeValue(null, "url") ?: ""
+                            if (url.isNotEmpty() && transcriptUrl.isEmpty()) {
+                                transcriptUrl = url
                             }
                         }
                         name == "url" && inChannelImage -> {
@@ -167,13 +181,14 @@ object Rss {
                             if (audioUrl.isNotEmpty() && title.isNotEmpty()) {
                                 episodes.add(
                                     ParsedEpisode(
-                                        guid = guid.ifEmpty { audioUrl },
+                                        guid = guid.ifEmpty { link.ifEmpty { "$title|$pubDate" } },
                                         title = title,
                                         pubDate = pubDate,
                                         durationSec = durationSec,
                                         audioUrl = audioUrl,
                                         imageUrl = imageUrl,
-                                        description = desc.take(600),
+                                        description = desc.take(20000),
+                                        transcriptUrl = transcriptUrl,
                                     ),
                                 )
                             }
@@ -230,10 +245,20 @@ object Rss {
         }
     }
 
+    /** HTML to plain text, keeping paragraph breaks and link URLs. */
     private fun stripHtml(text: String): String =
-        text.replace(Regex("<[^>]+>"), " ")
+        text.replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n\n")
+            .replace(
+                Regex("<a[^>]+href=\"([^\"]+)\"[^>]*>(.*?)</a>",
+                    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)),
+            ) { m -> "${m.groupValues[2]} ${m.groupValues[1]}" }
+            .replace(Regex("<[^>]+>"), " ")
             .replace("&nbsp;", " ")
             .replace("&amp;", "&")
-            .replace(Regex("\\s+"), " ")
+            .replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&#39;", "'")
+            .lines().joinToString("\n") { it.replace(Regex("[ \\t]+"), " ").trim() }
+            .replace(Regex("\n{3,}"), "\n\n")
             .trim()
 }

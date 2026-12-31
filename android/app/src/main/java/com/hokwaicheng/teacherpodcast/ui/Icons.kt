@@ -59,6 +59,13 @@ object AppIcons {
         "M6 19 a2 2 0 0 0 2 2 h8 a2 2 0 0 0 2 -2 V7 H6 z M19 4 h-3.5 l-1 -1 h-5 l-1 1 H5 v2 h14 z",
     )
     val Next = icon("Next", "M6 18 l8.5 -6 L6 6 z M16 6 h2 v12 h-2 z")
+    val More = icon(
+        "More",
+        "M12 8 a2 2 0 1 0 0 -4 a2 2 0 0 0 0 4 z M12 14 a2 2 0 1 0 0 -4 " +
+            "a2 2 0 0 0 0 4 z M12 20 a2 2 0 1 0 0 -4 a2 2 0 0 0 0 4 z",
+    )
+    val Up = icon("Up", "M12 8 l6 6 -1.4 1.4 L12 10.8 l-4.6 4.6 L6 14 z")
+    val Down = icon("Down", "M12 16 l-6 -6 1.4 -1.4 L12 13.2 l4.6 -4.6 L18 10 z")
     val Timer = icon(
         "Timer",
         "M15 1 H9 v2 h6 z M12 22 a7 7 0 1 1 0 -14 a7 7 0 0 1 0 14 z " +

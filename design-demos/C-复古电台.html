@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>C 复古电台</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"Songti SC","STSong","SimSun",serif}
+body{background:#E8DFC8;padding:36px 40px 28px;color:#33261A}
+h1{font-size:26px}.sub{color:#7A6A52;font-size:14px;margin:6px 0 26px;font-family:"PingFang SC",sans-serif}
+.board{display:flex;gap:34px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:10px}.cap{font-size:13px;color:#7A6A52;text-align:center;font-family:"PingFang SC",sans-serif}
+.phone{width:360px;height:740px;background:#F7F0DC;border-radius:38px;border:1px solid #D8C9A3;box-shadow:0 18px 44px rgba(90,70,30,.22);padding:24px 24px 0;display:flex;flex-direction:column;overflow:hidden}
+.status{display:flex;justify-content:space-between;font-size:12px;color:#A08C66;margin-bottom:14px;font-family:"PingFang SC",sans-serif}
+.mast{text-align:center;border-bottom:3px double #33261A;padding-bottom:12px}
+.mast .freq{font-size:11.5px;letter-spacing:5px;color:#B4552D;font-family:"PingFang SC",sans-serif}
+.mast .name{font-size:30px;font-weight:700;letter-spacing:2px;margin-top:3px}
+.dial{display:flex;justify-content:space-between;font-size:10.5px;color:#A08C66;padding:7px 2px 0;font-family:"PingFang SC",sans-serif;position:relative}
+.dial:before{content:"";position:absolute;left:0;right:0;top:0;border-top:1px solid #D8C9A3}
+.dial b{color:#B4552D}
+.onair{margin-top:18px;background:#33261A;color:#F7F0DC;border-radius:6px;padding:16px 18px}
+.onair .lab{font-size:11px;letter-spacing:4px;color:#E0A458;font-family:"PingFang SC",sans-serif}
+.onair .t{font-size:21px;font-weight:700;margin:6px 0 3px;line-height:1.4}
+.onair .m{font-size:13px;color:#C9B995;font-family:"PingFang SC",sans-serif}
+.onair .row2{display:flex;align-items:center;gap:14px;margin-top:13px}
+.knob{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#E8B36A,#B4552D 70%);color:#FFF7E6;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.onair .rem{font-size:13.5px;font-family:"PingFang SC",sans-serif}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 4px}
+.sec b{font-size:16.5px;letter-spacing:1px}.sec span{font-size:12.5px;color:#B4552D;font-family:"PingFang SC",sans-serif}
+.sched{display:flex;align-items:baseline;gap:10px;padding:11px 0;border-bottom:1px dotted #C9B995}
+.sched .time{font-size:13px;color:#B4552D;width:44px;flex:none;font-family:"PingFang SC",sans-serif;font-weight:700}
+.sched .t{font-size:15.5px;line-height:1.45;flex:1}
+.sched .t small{display:block;font-size:12px;color:#7A6A52;font-family:"PingFang SC",sans-serif;margin-top:2px}
+.sched .go{font-size:12px;color:#33261A;border:1px solid #33261A;border-radius:99px;padding:4px 11px;flex:none;font-family:"PingFang SC",sans-serif}
+.nav{margin-top:auto;display:flex;justify-content:space-around;padding:13px 0 21px;border-top:3px double #33261A;font-size:14px;color:#7A6A52;letter-spacing:2px}
+.nav b{color:#B4552D}
+.back{font-size:15px;color:#7A6A52;font-family:"PingFang SC",sans-serif}
+.ptitle{font-size:24px;font-weight:700;margin-top:10px;line-height:1.35}
+.pmeta{font-size:13px;color:#7A6A52;margin:5px 0 16px;font-family:"PingFang SC",sans-serif}
+.search{border:1.5px solid #33261A;border-radius:6px;padding:13px 15px;font-size:15px;color:#A08C66;background:#FFFBEF;font-family:"PingFang SC",sans-serif}
+.tabs{display:flex;gap:18px;margin:15px 0 2px;font-size:14.5px;color:#7A6A52}
+.tabs b{color:#B4552D;border-bottom:2px solid #B4552D;padding-bottom:4px}
+.hot{color:#B4552D;font-weight:700}
+.vinyl{width:216px;height:216px;margin:10px auto 0;border-radius:50%;background:repeating-radial-gradient(circle,#241A10 0 2px,#171008 2px 4px);display:flex;align-items:center;justify-content:center;box-shadow:0 14px 30px rgba(60,40,10,.35)}
+.vinyl .label{width:92px;height:92px;border-radius:50%;background:#B4552D;color:#FFF3DC;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:12.5px;line-height:1.45;padding:8px}
+.nowt{font-size:20px;font-weight:700;text-align:center;margin-top:20px}
+.nowm{font-size:12.5px;color:#7A6A52;text-align:center;margin-top:4px;font-family:"PingFang SC",sans-serif}
+.tune{margin:24px 2px 6px;position:relative;height:26px}
+.tune:before{content:"";position:absolute;left:0;right:0;top:12px;border-top:2px solid #D8C9A3}
+.tune i{position:absolute;left:0;top:11px;height:4px;width:38%;background:#B4552D}
+.tune u{position:absolute;left:38%;top:2px;width:3px;height:22px;background:#33261A}
+.tune s{position:absolute;top:6px;width:9px;height:9px;border-radius:50%;background:#F7F0DC;border:2px solid #B4552D;text-decoration:none}
+.times{display:flex;justify-content:space-between;font-size:12.5px;color:#7A6A52;font-family:"PingFang SC",sans-serif}
+.ctrl{display:flex;align-items:center;justify-content:center;gap:28px;margin-top:18px;font-family:"PingFang SC",sans-serif;font-size:13px;color:#7A6A52;text-align:center}
+.ctrl b{display:block;font-size:18px;color:#33261A}
+.bigknob{width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#E8B36A,#B4552D 72%);color:#FFF7E6;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 5px 14px rgba(120,60,20,.4)}
+.tools{display:flex;justify-content:space-around;margin-top:24px;font-size:13px;color:#7A6A52;text-align:center;font-family:"PingFang SC",sans-serif}
+.tools b{display:block;font-size:15.5px;color:#33261A;margin-bottom:3px}
+.ticket{border:1.5px dashed #B4552D;border-radius:8px;padding:14px 16px;margin-top:18px;background:#FFFBEF}
+.ticket .lab{font-size:11px;letter-spacing:4px;color:#B4552D;font-family:"PingFang SC",sans-serif}
+.ticket .t{font-size:16px;font-weight:700;margin-top:5px}
+.ticket .m{font-size:12.5px;color:#7A6A52;font-family:"PingFang SC",sans-serif;margin-top:3px}
+.menu{display:flex;justify-content:space-between;align-items:baseline;padding:15px 0;border-bottom:1px dotted #C9B995;font-size:16px}
+.menu span{font-size:12.5px;color:#7A6A52;font-family:"PingFang SC",sans-serif}
+</style></head><body>
+<h1>C · 复古电台</h1><p class="sub">性格参照：深夜拧开老收音机。报头 + FM 刻度 + 节目单点线 + 黑胶唱片，衬线标题，奶油底焦橙。</p>
+<div class="board">
+<div class="col"><div class="phone">
+<div class="status"><span>06:06</span><span>5G ▰▰▰▱</span></div>
+<div class="mast"><div class="freq">FM 103.3 · 老师电台</div><div class="name">老师播客</div>
+<div class="dial"><span>88</span><span>92</span><span>96</span><span>100</span><b>▲103.3</b><span>104</span><span>108</span></div></div>
+<div class="onair"><div class="lab">● 正在播出 ON AIR</div>
+<div class="t">專訪 朱延平</div><div class="m">欸！我說到哪裡了？ · 2022.10.06</div>
+<div class="row2"><div class="knob">▶</div><div class="rem">听到 16:12 · 还剩 26 分钟<br>1.25 倍 · 跳过空白开</div></div></div>
+<div class="sec"><b>今日节目单</b><span>最近播放</span></div>
+<div class="sched"><div class="time">昨夜</div><div class="t">專訪【告別九合一】趙少康<small>欸！我說到哪裡了？ · 听到 12 分钟</small></div><div class="go">续听</div></div>
+<div class="sched"><div class="time">新到</div><div class="t">百靈果 News · 本周大事<small>新 2 期未听</small></div><div class="go">收听</div></div>
+<div class="sched"><div class="time">新到</div><div class="t">半拿铁 · 瑞幸出海<small>新 1 期未听</small></div><div class="go">收听</div></div>
+<div class="sched"><div class="time">待播</div><div class="t">待播列表 · 3 期<small>半拿铁、股癌、谐星聊天会</small></div><div class="go">查看</div></div>
+<div class="nav"><b>电台</b><span>节目单</span><span>唱机</span><span>听众台</span></div>
+</div><div class="cap">首页 · 报头刻度 + 正在播出</div></div>
+
+<div class="col"><div class="phone">
+<div class="status"><span>06:06</span><span>5G ▰▰▰▱</span></div>
+<div class="back">‹ 节目单</div>
+<div class="ptitle">欸！我說到哪裡了？</div><div class="pmeta">王偉忠主持 · 共 787 期</div>
+<div class="search">⌕&nbsp; 搜嘉宾，如：朱延平</div>
+<div class="tabs"><span>最新</span><b>热门榜</b><span>最近播放</span><span>时长</span></div>
+<div class="sched"><div class="time">第 1</div><div class="t">專訪 沈伯洋<small><span class="hot">观看 490 万</span> · 2026.09 · 44 分钟</small></div><div class="go">收听</div></div>
+<div class="sched"><div class="time">第 2</div><div class="t">專訪 蔣萬安、石舫亘<small><span class="hot">观看 31 万</span> · 2026.10.28 · 42 分钟</small></div><div class="go">收听</div></div>
+<div class="sched"><div class="time">第 3</div><div class="t">專訪 朱延平<small><span class="hot">观看 18 万</span> · 听到 38%</small></div><div class="go">续听</div></div>
+<div class="sched"><div class="time">第 4</div><div class="t">專訪【告別九合一，迎向…】趙少康<small>2026.12.07 · 43 分钟</small></div><div class="go">收听</div></div>
+<div class="sched"><div class="time">第 5</div><div class="t">專訪【美秀帶女兒來了】林美秀、莫允雯<small>2026.12.16 · 41 分钟</small></div><div class="go">收听</div></div>
+<div class="nav"><span>电台</span><b>节目单</b><span>唱机</span><span>听众台</span></div>
+</div><div class="cap">期数列表 · 节目单点线 + 热门榜</div></div>
+
+<div class="col"><div class="phone">
+<div class="status"><span>06:06</span><span>5G ▰▰▰▱</span></div>
+<div class="vinyl"><div class="label">欸！我說到<br>哪裡了？<br>朱延平</div></div>
+<div class="nowt">專訪 朱延平</div><div class="nowm">2022.10.06 · 观看 18 万</div>
+<div class="tune"><i></i><s style="left:24%"></s><s style="left:66%"></s><u></u></div>
+<div class="times"><span>16:12</span><span>笔记标记 2 处</span><span>剩余 26:21</span></div>
+<div class="ctrl"><div><b>↺</b>15 秒</div><div class="bigknob">❚❚</div><div><b>↻</b>30 秒</div></div>
+<div class="tools"><div><b>1.25×</b>倍速</div><div><b>✎ 打点</b>时间戳笔记</div><div><b>☾ 30 分</b>睡眠定时</div><div><b>☰ 待播</b>3 期</div></div>
+<div class="ticket"><div class="lab">听众来信 · 我的笔记</div><div class="t">12:40「拍电影先想观众坐不坐得住」</div><div class="m">点标记可跳回这一刻</div></div>
+<div class="nav"><span>电台</span><span>节目单</span><b>唱机</b><span>听众台</span></div>
+</div><div class="cap">播放器 · 黑胶 + 调谐刻度进度</div></div>
+
+<div class="col"><div class="phone">
+<div class="status"><span>06:06</span><span>5G ▰▰▰▱</span></div>
+<div class="mast"><div class="freq">听众服务台</div><div class="name">我的</div></div>
+<div class="ticket"><div class="lab">收听证</div><div class="t">累计收听 41 小时 · 订阅 26 个节目</div><div class="m">时间戳笔记 12 条 · 收藏 3 期</div></div>
+<div class="menu">离线下载<span>已下 2 期 · 76 MB ›</span></div>
+<div class="menu">备份与恢复<span>订阅 / 进度 / 笔记 ›</span></div>
+<div class="menu">外观<span>电台奶油 · 跟随系统 ›</span></div>
+<div class="menu">版本记录<span>v0.3.2 ›</span></div>
+<div class="menu">检查更新<span>已是最新 ›</span></div>
+<div class="nav"><span>电台</span><span>节目单</span><span>唱机</span><b>听众台</b></div>
+</div><div class="cap">我的 · 收听证票据风</div></div>
+</div></body></html>

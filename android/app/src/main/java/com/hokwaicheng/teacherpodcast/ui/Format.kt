@@ -56,3 +56,49 @@ fun fmtPlayedAt(epochMs: Long): String {
         else -> SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(Date(epochMs))
     }
 }
+
+/**
+ * Display title with redundant prefixes stripped so the topic/guest
+ * (usually at the end) is not truncated away: leading date
+ * (2026.11.30 / 2026-11-30 / EP123), the show name itself, and
+ * separators. Search still matches the full original title.
+ * e.g. "2026.11.30 欸！我說到哪裡了？專訪【告別九合一】王偉忠"
+ *   -> "專訪【告別九合一】王偉忠"
+ */
+fun displayTitle(title: String, showTitle: String = ""): String {
+    var t = title.trim()
+    // Leading date / episode-number prefixes, possibly repeated.
+    repeat(3) {
+        val stripped = t
+            .replace(Regex("""^\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}\s*"""), "")
+            .replace(Regex("""^(EP|Ep|ep|第)\s*\d+\s*(期|集)?\s*[·:：\-—|｜]?\s*"""), "")
+            .trim()
+        if (stripped == t) return@repeat
+        t = stripped
+    }
+    // Show-name prefix (exact or its head before separators).
+    val showHeads = listOf(showTitle, showTitle.substringBefore("|").trim(),
+        showTitle.substringBefore("·").trim())
+        .filter { it.length >= 2 }.distinct().sortedByDescending { it.length }
+    for (head in showHeads) {
+        if (t.startsWith(head)) {
+            t = t.removePrefix(head).trim()
+                .trimStart('·', ':', '：', '-', '—', '|', '｜', ' ', '【')
+                .let { if (it.startsWith("】")) it.drop(1).trim() else it }
+            break
+        }
+    }
+    t = t.trim().trimStart('·', ':', '：', '-', '—', '|', '｜', ' ')
+    return t.ifEmpty { title.trim() }
+}
+
+/** 观看18万 / 观看490万 / 观看4300 */
+fun fmtViews(views: Long): String = when {
+    views < 0 -> "观看—"
+    views >= 10_000 -> {
+        val wan = views / 10_000.0
+        if (wan >= 100) "观看${wan.toInt()}万"
+        else "观看${String.format(Locale.US, "%.1f", wan).removeSuffix(".0")}万"
+    }
+    else -> "观看$views"
+}

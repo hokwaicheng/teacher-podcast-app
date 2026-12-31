@@ -14,6 +14,7 @@ import com.hokwaicheng.teacherpodcast.data.EpisodeEntity
 import com.hokwaicheng.teacherpodcast.data.PodcastSearch
 import com.hokwaicheng.teacherpodcast.data.SearchResult
 import com.hokwaicheng.teacherpodcast.data.PodcastDb
+import com.hokwaicheng.teacherpodcast.data.QueueRow
 import com.hokwaicheng.teacherpodcast.data.Repo
 import com.hokwaicheng.teacherpodcast.data.ShowCount
 import com.hokwaicheng.teacherpodcast.data.ShowEntity
@@ -30,6 +31,21 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+enum class EpisodeSort(val label: String) {
+    PubDate("默认（发布时间）"),
+    Hot("热门（YouTube观看）"),
+    PlayCount("我播过次数"),
+    RecentPlayed("最近播放"),
+    Duration("时长"),
+    Title("标题"),
+}
+
+enum class ShowSort(val label: String) {
+    Added("默认（添加顺序）"),
+    RecentUpdated("最近更新"),
+    RecentPlayed("最近播放"),
+}
 
 enum class Tab(val label: String) {
     Home("首页"),
@@ -49,11 +65,18 @@ class AppState(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     private val db = Room.databaseBuilder(context, PodcastDb::class.java, "podcast.db")
-        .addMigrations(PodcastDb.MIGRATION_1_2)
+        .addMigrations(
+            PodcastDb.MIGRATION_1_2, PodcastDb.MIGRATION_2_3,
+            PodcastDb.MIGRATION_3_4, PodcastDb.MIGRATION_4_5,
+        )
         .fallbackToDestructiveMigration(dropAllTables = true)
         .build()
 
-    val repo = Repo(db.dao(), scope)
+    val repo = Repo(
+        db.dao(), scope,
+        hotViewsByGuid = loadHotViews(appContext),
+        onNewEpisodes = { title, count -> notifyNewEpisodes(appContext, title, count) },
+    )
     val player = PlayerController(context, repo, scope)
     val downloadsManager = Downloads(context, repo, scope)
 
@@ -69,14 +92,132 @@ class AppState(context: Context) {
         repo.history.stateIn(scope, SharingStarted.Eagerly, emptyList())
     val downloads: StateFlow<List<EpisodeEntity>> =
         repo.downloads.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    /** Manual up-next queue, cross-show, in play order. */
+    val queue: StateFlow<List<QueueRow>> =
+        repo.queue.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val showLastPlayed: StateFlow<List<ShowCount>> =
+        repo.showLastPlayed.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val newCounts: StateFlow<List<ShowCount>> =
+        repo.newCounts.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val allNotes: StateFlow<List<com.hokwaicheng.teacherpodcast.data.NoteEntity>> =
+        repo.allNotes.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    /** Listening effects, persisted; applied in the playback service. */
+    var skipSilence by mutableStateOf(prefs.getBoolean("skip_silence", false))
+        private set
+    var voiceBoost by mutableStateOf(prefs.getBoolean("voice_boost", false))
+        private set
+
+    fun updateSkipSilence(on: Boolean) {
+        skipSilence = on
+        prefs.edit().putBoolean("skip_silence", on).apply()
+        player.setAudioEffects(skipSilence, voiceBoost)
+    }
+
+    fun updateVoiceBoost(on: Boolean) {
+        voiceBoost = on
+        prefs.edit().putBoolean("voice_boost", on).apply()
+        player.setAudioEffects(skipSilence, voiceBoost)
+    }
+
+    /** Global episode search across all subscribed shows. */
+    var globalQuery by mutableStateOf("")
+    var globalResults by mutableStateOf<List<EpisodeEntity>>(emptyList())
+        private set
+    private var globalJob: kotlinx.coroutines.Job? = null
+
+    fun searchGlobal(query: String) {
+        globalQuery = query
+        globalJob?.cancel()
+        val q = query.trim()
+        if (q.isEmpty()) {
+            globalResults = emptyList()
+            return
+        }
+        globalJob = scope.launch {
+            repo.searchEpisodes(q).collect { globalResults = it }
+        }
+    }
+
+    var backupMessage by mutableStateOf<String?>(null)
+
+    fun exportBackup(kind: String, write: (String) -> Unit) {
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                when (kind) {
+                    "opml" -> com.hokwaicheng.teacherpodcast.data.Backup
+                        .exportOpml(repo.daoRef)
+                    else -> com.hokwaicheng.teacherpodcast.data.Backup
+                        .exportJson(repo.daoRef)
+                }
+            }
+            write(text)
+            backupMessage = "已导出${if (kind == "opml") " OPML 订阅" else "完整备份"}。"
+        }
+    }
+
+    fun importBackup(kind: String, text: String) {
+        scope.launch {
+            backupMessage = try {
+                withContext(Dispatchers.IO) {
+                    when (kind) {
+                        "opml" -> com.hokwaicheng.teacherpodcast.data.Backup
+                            .importOpml(repo.daoRef, text)
+                        else -> com.hokwaicheng.teacherpodcast.data.Backup
+                            .importJson(repo.daoRef, text)
+                    }
+                }
+            } catch (e: Exception) {
+                "导入失败：${e.message ?: "文件格式不对"}"
+            }
+        }
+    }
+
+    fun notesExportText(): String {
+        val sb = StringBuilder("老师播客 · 时间戳笔记\n")
+        allNotes.value.sortedBy { it.createdAt }.forEach { note ->
+            sb.append("\n[${com.hokwaicheng.teacherpodcast.ui.fmtClock(note.positionMs)}] ")
+                .append(note.text).append("\n")
+        }
+        return sb.toString()
+    }
+
+    /** Episode-list sort, persisted. */
+    var episodeSort by mutableStateOf(
+        runCatching { EpisodeSort.valueOf(prefs.getString("episode_sort", null) ?: "") }
+            .getOrDefault(EpisodeSort.PubDate),
+    )
+        private set
+
+    /** Show-list sort, persisted. */
+    var showSort by mutableStateOf(
+        runCatching { ShowSort.valueOf(prefs.getString("show_sort", null) ?: "") }
+            .getOrDefault(ShowSort.Added),
+    )
+        private set
+
+    fun updateEpisodeSort(sort: EpisodeSort) {
+        episodeSort = sort
+        prefs.edit().putString("episode_sort", sort.name).apply()
+    }
+
+    fun updateShowSort(sort: ShowSort) {
+        showSort = sort
+        prefs.edit().putString("show_sort", sort.name).apply()
+    }
+
+    // Appearance is the teacher's choice and is never force-migrated:
+    // stored 深色/跟随系统 stays; only a fresh install defaults to
+    // A 浅色. Changeable in Mine → 外观.
     var themeMode by mutableStateOf(
         runCatching { ThemeMode.valueOf(prefs.getString("theme_mode", null) ?: "") }
-            .getOrDefault(ThemeMode.System),
+            .getOrDefault(ThemeMode.Light),
     )
         private set
 
     var tab by mutableStateOf(Tab.Home)
+    /** Mine → 播放历史 independent page (full history lives there). */
+    var showHistoryPage by mutableStateOf(false)
     var selectedShowUrl by mutableStateOf<String?>(null)
     var showAddDialog by mutableStateOf(false)
 
@@ -195,19 +336,76 @@ class AppState(context: Context) {
     fun openShow(rssUrl: String) {
         selectedShowUrl = rssUrl
         tab = Tab.Shows
+        repo.markShowSeen(rssUrl)
     }
 
-    fun playEpisode(episode: EpisodeEntity, showTitle: String) {
+    // Monotonic tap token: only the latest tap may start playback, so a
+    // slow queue build for an earlier tap can never override the episode
+    // the teacher actually tapped last (点哪期播哪期, by episodeId).
+    private var playRequestSeq = 0
+
+    /**
+     * [displayOrder] is the list exactly as shown when tapped (hot /
+     * latest / recent / duration / search / history / favorites /
+     * queue). The queue tail follows that order, located by
+     * episodeId — never by an index from a different sort.
+     */
+    fun playEpisode(
+        episode: EpisodeEntity,
+        showTitle: String,
+        displayOrder: List<EpisodeEntity> = emptyList(),
+    ) {
         tab = Tab.Player
+        ++playRequestSeq
+        // Synchronous start with the full queue in one call (the
+        // pre-v0.3.4 flow that played): tapped episode first, tail
+        // = displayOrder after it, located by episodeId. The
+        // single-start + async tail rebuild broke playback on the
+        // teacher's phone (episode never entered the player).
+        val index = displayOrder.indexOfFirst { it.id == episode.id }
+        val tail = if (index >= 0) displayOrder.drop(index + 1) else emptyList()
+        player.playEpisode(episode, showTitle, tail)
         scope.launch {
-            // Queue: following episodes of the same show in list order,
-            // so playback continues automatically (ticket 5).
-            val all = runCatching { repo.episodesOnce(episode.showUrl) }
-                .getOrDefault(emptyList())
-            val index = all.indexOfFirst { it.id == episode.id }
-            val queue = if (index >= 0) all.drop(index + 1) else emptyList()
-            player.playEpisode(episode, showTitle, queue)
+            // Playing an episode consumes it from the up-next queue.
+            repo.removeFromQueue(episode.id)
         }
+    }
+
+    /** Add to up-next; front=true means play right after the current episode. */
+    fun addToQueue(episode: EpisodeEntity, front: Boolean) {
+        scope.launch {
+            repo.addToQueue(episode.id, front)
+            syncPlayerQueue()
+        }
+    }
+
+    fun removeFromQueue(episodeId: String) {
+        scope.launch {
+            repo.removeFromQueue(episodeId)
+            syncPlayerQueue()
+        }
+    }
+
+    fun clearQueue() {
+        scope.launch {
+            repo.clearQueue()
+            syncPlayerQueue()
+        }
+    }
+
+    fun moveInQueue(episodeId: String, dir: Int) {
+        scope.launch {
+            repo.moveInQueue(episodeId, dir)
+            syncPlayerQueue()
+        }
+    }
+
+    private suspend fun syncPlayerQueue() {
+        player.syncUpNext(
+            repo.queueOnce().map {
+                it.episode to (it.queueShowTitle ?: showTitleOf(it.episode.showUrl))
+            },
+        )
     }
 
     fun searchShows(query: String) {
@@ -247,6 +445,16 @@ class AppState(context: Context) {
 
     fun deleteDownload(episode: EpisodeEntity) = downloadsManager.delete(episode)
 
+    fun markPlayed(episode: EpisodeEntity) {
+        scope.launch {
+            repo.saveProgress(
+                episode.id,
+                episode.durationSec * 1000,
+                played = true,
+            )
+        }
+    }
+
     fun toggleFavorite(episode: EpisodeEntity) {
         scope.launch { repo.setFavorite(episode.id, !episode.favorite) }
     }
@@ -276,4 +484,38 @@ class PodcastApp : Application() {
         }
         state = AppState(this)
     }
+}
+
+/** Bundled YouTube view counts (assets/hot_views.json, see cli/update_hot.py). */
+private fun loadHotViews(context: Context): Map<String, Long> = runCatching {
+    val text = context.assets.open("hot_views.json").bufferedReader().readText()
+    val obj = org.json.JSONObject(text).getJSONObject("viewsByGuid")
+    buildMap {
+        obj.keys().forEach { key -> put(key, obj.getLong(key)) }
+    }
+}.getOrDefault(emptyMap())
+
+private fun notifyNewEpisodes(context: Context, showTitle: String, count: Int) {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)
+        as android.app.NotificationManager
+    val channelId = "new_episodes"
+    manager.createNotificationChannel(
+        android.app.NotificationChannel(
+            channelId, "新期提醒", android.app.NotificationManager.IMPORTANCE_DEFAULT,
+        ),
+    )
+    val intent = android.content.Intent(context, MainActivity::class.java)
+    val pending = android.app.PendingIntent.getActivity(
+        context, showTitle.hashCode(), intent,
+        android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+            android.app.PendingIntent.FLAG_IMMUTABLE,
+    )
+    val notification = android.app.Notification.Builder(context, channelId)
+        .setSmallIcon(android.R.drawable.ic_media_play)
+        .setContentTitle("《$showTitle》更新了")
+        .setContentText("有 $count 期新的，点开看看。")
+        .setContentIntent(pending)
+        .setAutoCancel(true)
+        .build()
+    runCatching { manager.notify(showTitle.hashCode(), notification) }
 }

@@ -1,5 +1,8 @@
 package com.hokwaicheng.teacherpodcast
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Box
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -155,36 +158,36 @@ private fun AppRoot(state: AppState) {
         bottomBar = {
             Column {
                 MiniPlayer(state)
-                // Solid bottom bar (partner consensus), never translucent.
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
+                // A .nav: text only, hairline top, no indicator pill.
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .navigationBarsPadding()
+                        .padding(vertical = 6.dp),
                 ) {
                     Tab.entries.forEach { item ->
-                        NavigationBarItem(
-                            selected = state.tab == item,
-                            onClick = { state.tab = item },
-                            icon = {
-                                Icon(
-                                    imageVector = tabIcon(item),
-                                    contentDescription = item.label,
-                                    modifier = Modifier.size(28.dp),
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = item.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
+                        val selected = state.tab == item
+                        Box(
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                                .clickable { state.tab = item },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (selected) {
+                                    FontWeight.Bold
+                                } else {
+                                    FontWeight.Normal
+                                },
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -219,7 +222,7 @@ private fun MiniPlayer(state: AppState) {
     if (playerState.episodeId == null || state.tab == Tab.Player) return
 
     Column(
-        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = Modifier.background(MaterialTheme.colorScheme.background),
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
@@ -230,11 +233,10 @@ private fun MiniPlayer(state: AppState) {
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CoverImage(playerState.imageUrl, 48.dp)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = playerState.title,
+                    text = com.hokwaicheng.teacherpodcast.ui.displayTitle(playerState.title, playerState.showTitle),
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -245,16 +247,11 @@ private fun MiniPlayer(state: AppState) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(
-                onClick = { state.player.togglePlayPause() },
-                modifier = Modifier.size(60.dp),
-            ) {
-                Icon(
-                    imageVector = if (playerState.isPlaying) AppIcons.Pause else AppIcons.Play,
-                    contentDescription = if (playerState.isPlaying) "暂停" else "播放",
-                    modifier = Modifier.size(38.dp),
-                )
-            }
+            com.hokwaicheng.teacherpodcast.ui.PlayCircle(
+                isPlaying = playerState.isPlaying,
+                filled = true,
+                size = 48,
+            ) { state.player.togglePlayPause() }
         }
     }
 }

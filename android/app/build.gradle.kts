@@ -1,7 +1,22 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+// Permanent release signing key lives outside the repo
+// (podcast-app/signing/, never committed). CI has no keystore and
+// falls back to debug signing with a warning.
+val signingPropsFile = rootProject.file("../signing/keystore.properties")
+val signingProps = Properties().apply {
+    if (signingPropsFile.exists()) signingPropsFile.inputStream().use { load(it) }
+}
+val hasReleaseSigning = signingPropsFile.exists() &&
+    rootProject.file("../signing/${signingProps.getProperty("storeFile")}").exists()
+if (!hasReleaseSigning) {
+    logger.warn("WARNING: signing/keystore.properties not found, release build falls back to debug signing (not installable over the formal-signed app).")
 }
 
 android {
@@ -16,8 +31,8 @@ android {
         applicationId = "com.hokwaicheng.teacherpodcast"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 12
+        versionName = "0.3.8"
         // Slim build: teacher's vivo X100S is arm64-v8a only.
         ndk {
             abiFilters += "arm64-v8a"
@@ -33,11 +48,24 @@ android {
         compose = true
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file("../signing/${signingProps.getProperty("storeFile")}")
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Formal release signing arrives in ticket 8; debug signing
-            // keeps the slim build directly installable meanwhile.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

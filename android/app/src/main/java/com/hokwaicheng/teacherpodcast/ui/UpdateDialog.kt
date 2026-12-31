@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.hokwaicheng.teacherpodcast.AppState
+import com.hokwaicheng.teacherpodcast.update.Changelog
 
 /** New-version prompt: notes, download progress, then system installer. */
 @Composable
@@ -28,8 +29,9 @@ fun UpdateDialog(state: AppState) {
         title = { Text("发现新版 v${info.versionName}") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                if (info.notes.isNotEmpty()) {
-                    Text(info.notes, style = MaterialTheme.typography.bodyMedium)
+                val notes = info.notes.ifEmpty { Changelog.notesFor(info.versionName) }
+                if (notes.isNotEmpty()) {
+                    Text(notes, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(12.dp))
                 }
                 Text(

@@ -1,0 +1,118 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>A 克制留白</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#EDEDE8;padding:36px 40px 28px;color:#1B1B18}
+h1{font-size:26px;font-weight:700} .sub{color:#6E6E66;font-size:14px;margin:6px 0 26px}
+.board{display:flex;gap:34px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:10px}.cap{font-size:13px;color:#6E6E66;text-align:center}
+.phone{width:360px;height:740px;background:#FCFCF9;border-radius:38px;border:1px solid #DDDCD2;box-shadow:0 18px 44px rgba(60,58,40,.14);padding:26px 24px 0;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.status{display:flex;justify-content:space-between;font-size:12px;color:#9A9A90;margin-bottom:18px}
+.greet{font-size:13px;color:#9A9A90}.big{font-size:27px;font-weight:700;line-height:1.3;margin:4px 0 22px}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 6px}
+.sec b{font-size:16px}.sec span{font-size:13px;color:#B4552D}
+.cont{border-top:2px solid #1B1B18;padding-top:16px}
+.cont .show{font-size:13px;color:#9A9A90}
+.cont .t{font-size:21px;font-weight:700;line-height:1.45;margin:5px 0 4px}
+.cont .m{font-size:13px;color:#6E6E66}
+.bar{height:3px;background:#E6E5DC;border-radius:2px;margin:16px 0 14px;position:relative}
+.bar i{position:absolute;left:0;top:0;height:3px;width:38%;background:#B4552D;border-radius:2px}
+.bar u{position:absolute;left:62%;top:-3px;width:9px;height:9px;border-radius:50%;background:#FCFCF9;border:2px solid #B4552D}
+.playrow{display:flex;align-items:center;gap:14px}
+.pbtn{width:56px;height:56px;border-radius:50%;background:#1B1B18;color:#FCFCF9;display:flex;align-items:center;justify-content:center;font-size:19px}
+.playrow .r{font-size:14px;color:#6E6E66}.playrow .r b{color:#1B1B18;font-size:16px}
+.row{display:flex;gap:14px;padding:15px 0;border-bottom:1px solid #ECEBE2;align-items:flex-start}
+.row .d{font-size:12px;color:#9A9A90;width:40px;flex:none;padding-top:4px;line-height:1.5}
+.row .bd{flex:1;min-width:0}
+.row .t{font-size:16.5px;font-weight:600;line-height:1.45}
+.row .m{font-size:12.5px;color:#9A9A90;margin-top:4px}
+.row .m .hot{color:#B4552D;font-weight:600}
+.mini{width:38px;height:38px;flex:none;border-radius:50%;border:1.5px solid #1B1B18;display:flex;align-items:center;justify-content:center;font-size:12px;margin-top:2px}
+.nav{margin-top:auto;display:flex;justify-content:space-around;padding:14px 0 22px;border-top:1px solid #ECEBE2;font-size:13px;color:#9A9A90}
+.nav b{color:#1B1B18}
+.back{font-size:20px}.ptitle{font-size:23px;font-weight:700;line-height:1.35;margin-top:14px}
+.pmeta{font-size:13px;color:#9A9A90;margin:6px 0 18px}
+.search{background:#F1F0E8;border-radius:14px;padding:14px 16px;font-size:15px;color:#9A9A90;display:flex;gap:10px;align-items:center}
+.chips{display:flex;gap:8px;margin:14px 0 4px}
+.chip{font-size:13.5px;padding:7px 14px;border-radius:99px;border:1px solid #DDDCD2;color:#6E6E66}
+.chip.on{background:#1B1B18;color:#FCFCF9;border-color:#1B1B18}
+.rank{font-size:15px;font-weight:700;color:#B4552D;width:26px;flex:none;padding-top:3px}
+.cover{margin:8px auto 0;width:196px;height:196px;border-radius:10px;background:#22392F;color:#EFE6D2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:18px}
+.cover .a{font-size:25px;font-weight:700;line-height:1.4}.cover .b{font-size:12px;letter-spacing:3px;color:#B9C4B8}
+.nowt{font-size:20px;font-weight:700;text-align:center;margin-top:22px;line-height:1.45}
+.nowm{font-size:13px;color:#9A9A90;text-align:center;margin-top:5px}
+.wave{display:flex;align-items:center;gap:2.5px;height:44px;margin:24px 2px 6px}
+.wave i{flex:1;background:#D8D7CB;border-radius:2px}
+.wave i.done{background:#B4552D}.wave i.mark{background:#1B1B18}
+.times{display:flex;justify-content:space-between;font-size:12.5px;color:#9A9A90}
+.ctrl{display:flex;align-items:center;justify-content:center;gap:30px;margin-top:20px}
+.ctrl .s{font-size:14px;color:#6E6E66;text-align:center}.ctrl .s b{display:block;font-size:19px;color:#1B1B18}
+.bigplay{width:72px;height:72px;border-radius:50%;background:#B4552D;color:#fff;display:flex;align-items:center;justify-content:center;font-size:25px}
+.tools{display:flex;justify-content:space-around;margin-top:26px;font-size:13.5px;color:#6E6E66;text-align:center}
+.tools b{display:block;font-size:16px;color:#1B1B18;margin-bottom:3px}
+.note{margin-top:20px;background:#F6F1E7;border-radius:12px;padding:13px 15px;font-size:13.5px;line-height:1.6;color:#5A5142}
+.note b{color:#B4552D}
+.mehead{font-size:27px;font-weight:700;margin-bottom:4px}
+.stat{display:flex;gap:0;border-top:2px solid #1B1B18;border-bottom:1px solid #ECEBE2;padding:16px 0;margin:16px 0 6px}
+.stat div{flex:1}.stat b{font-size:21px;display:block}.stat span{font-size:12px;color:#9A9A90}
+.menu{display:flex;justify-content:space-between;align-items:center;padding:17px 0;border-bottom:1px solid #ECEBE2;font-size:16px}
+.menu span{font-size:13px;color:#9A9A90}
+</style></head><body>
+<h1>A · 克制留白</h1><p class="sub">借小宇宙的机制：少一层容器、列表就是内容、播放页只留听需要的。浅色，朱红只点在进度与热门上。</p>
+<div class="board">
+<div class="col"><div class="phone">
+<div class="status"><span>06:06</span><span>5G ▰▰▰▱</span></div>
+<div class="greet">清晨好，老师</div><div class="big">接着昨晚<br>没听完的。</div>
+<div class="cont"><div class="show">欸！我說到哪裡了？ · 2022.10.06</div>
+<div class="t">專訪 朱延平</div><div class="m">听到 16:12 · 还剩 26 分钟</div>
+<div class="bar"><i></i><u></u></div>
+<div class="playrow"><div class="pbtn">▶</div><div class="r"><b>继续播放</b><br>1.25 倍 · 跳过空白开</div></div></div>
+<div class="sec"><b>最近播放</b><span>全部历史</span></div>
+<div class="row"><div class="d">12-07</div><div class="bd"><div class="t">專訪【告別九合一，迎向…】趙少康</div><div class="m">43 分钟 · 未听完</div></div><div class="mini">▶</div></div>
+<div class="row"><div class="d">12-03</div><div class="bd"><div class="t">專訪【將軍您好！】陸軍上將 李翔宙</div><div class="m">45 分钟 · 已听完</div></div><div class="mini">▶</div></div>
+<div class="sec"><b>今日更新</b><span>2 个节目</span></div>
+<div class="row"><div class="d">新到</div><div class="bd"><div class="t">百靈果 News · 本周大事</div><div class="m">新 2 期未听</div></div><div class="mini">▶</div></div>
+<div class="nav"><b>首页</b><span>节目</span><span>播放器</span><span>我的</span></div>
+</div><div class="cap">首页 · 继续收听 + 最近播放</div></div>
+
+<div class="col"><div class="phone">
+<div class="status"><span>06:06</span><span>5G ▰▰▰▱</span></div>
+<div class="back">‹</div><div class="ptitle">欸！我說到哪裡了？</div><div class="pmeta">共 787 期 · 王偉忠主持</div>
+<div class="search">⌕&nbsp; 搜嘉宾，如：朱延平</div>
+<div class="chips"><span class="chip">最新</span><span class="chip on">热门</span><span class="chip">最近播放</span><span class="chip">时长</span></div>
+<div class="row"><div class="rank">1</div><div class="bd"><div class="t">專訪 沈伯洋</div><div class="m"><span class="hot">观看 490 万</span> · 2026.09 · 44 分钟</div></div><div class="mini">▶</div></div>
+<div class="row"><div class="rank">2</div><div class="bd"><div class="t">專訪 蔣萬安、石舫亘</div><div class="m"><span class="hot">观看 31 万</span> · 2026.10.28 · 42 分钟</div></div><div class="mini">▶</div></div>
+<div class="row"><div class="rank">3</div><div class="bd"><div class="t">專訪 朱延平</div><div class="m"><span class="hot">观看 18 万</span> · 2022.10.06 · 42 分钟 · 听到 38%</div></div><div class="mini">▶</div></div>
+<div class="row"><div class="rank">4</div><div class="bd"><div class="t">專訪【告別九合一，迎向…】趙少康</div><div class="m">观看 — · 2026.12.07 · 43 分钟</div></div><div class="mini">▶</div></div>
+<div class="row"><div class="rank">5</div><div class="bd"><div class="t">專訪【美秀帶女兒來了】林美秀、莫允雯</div><div class="m">观看 — · 2026.12.16 · 41 分钟</div></div><div class="mini">▶</div></div>
+<div class="nav"><span>首页</span><b>节目</b><span>播放器</span><span>我的</span></div>
+</div><div class="cap">期数列表 · 搜索整行，排序 chips 独立一行</div></div>
+
+<div class="col"><div class="phone">
+<div class="status"><span>06:06</span><span>5G ▰▰▰▱</span></div>
+<div class="cover"><div class="b">中廣流行網</div><div class="a">欸！我說到<br>哪裡了？</div><div class="b">王偉忠</div></div>
+<div class="nowt">專訪 朱延平</div><div class="nowm">2022.10.06 · 观看 18 万</div>
+<div class="wave" id="w"></div>
+<div class="times"><span>16:12</span><span>笔记标记 2 处</span><span>剩余 26:21</span></div>
+<div class="ctrl"><div class="s"><b>↺</b>15 秒</div><div class="bigplay">❚❚</div><div class="s"><b>↻</b>30 秒</div></div>
+<div class="tools"><div><b>1.25×</b>倍速</div><div><b>✎ 打点</b>时间戳笔记</div><div><b>☾ 30 分</b>睡眠定时</div><div><b>☰ 待播</b>3 期</div></div>
+<div class="note"><b>12:40 笔记</b>　「拍电影先想观众坐不坐得住」——这句可用在课堂上。</div>
+<div class="nav"><span>首页</span><span>节目</span><b>播放器</b><span>我的</span></div>
+</div><div class="cap">播放器 · 波形进度带笔记标记</div></div>
+
+<div class="col"><div class="phone">
+<div class="status"><span>06:06</span><span>5G ▰▰▰▱</span></div>
+<div class="mehead">我的</div><div class="pmeta">老师播客 · v0.3.2</div>
+<div class="stat"><div><b>26</b><span>订阅节目</span></div><div><b>41 小时</b><span>累计收听</span></div><div><b>12</b><span>时间戳笔记</span></div></div>
+<div class="menu">收藏<span>3 期 ›</span></div>
+<div class="menu">离线下载<span>已下 2 期 · 76 MB ›</span></div>
+<div class="menu">备份与恢复<span>订阅 / 进度 / 笔记 ›</span></div>
+<div class="menu">外观<span>浅色 · 跟随系统 ›</span></div>
+<div class="menu">版本记录<span>v0.3.2 ›</span></div>
+<div class="menu">检查更新<span>已是最新 ›</span></div>
+<div class="nav"><span>首页</span><span>节目</span><span>播放器</span><b>我的</b></div>
+</div><div class="cap">我的 · 统计一行，菜单无卡片</div></div>
+</div>
+<script>
+const w=document.getElementById('w');const hs=[14,22,18,30,26,38,20,32,24,16,28,36,22,30,18,26,34,20,28,16,24,32,38,22,18,30,26,14,24,32,20,28,36,18,26,22,30,16,24,28];
+hs.forEach((h,i)=>{const e=document.createElement('i');e.style.height=h+'px';if(i<15)e.className='done';if(i===9||i===27)e.className='mark';w.appendChild(e)});
+</script></body></html>

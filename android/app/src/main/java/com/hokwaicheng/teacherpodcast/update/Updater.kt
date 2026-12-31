@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -26,48 +25,86 @@ data class ReleaseInfo(
  */
 object Updater {
 
-    private const val LATEST_URL =
-        "https://api.github.com/repos/hokwaicheng/teacher-podcast-app/releases/latest"
+    private const val REPO = "https://github.com/hokwaicheng/teacher-podcast-app"
+    private const val UA =
+        "Mozilla/5.0 (Linux; Android 14; Mobile) TeacherPodcast-Android"
 
-    /** Blocking; call on a background dispatcher. Returns null when no release yet. */
-    fun fetchLatest(): ReleaseInfo? {
-        val conn = (URL(LATEST_URL).openConnection() as HttpURLConnection).apply {
+    private fun open(url: String, follow: Boolean = true): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
-            setRequestProperty("User-Agent", "TeacherPodcast-Android")
-            setRequestProperty("Accept", "application/vnd.github+json")
+            instanceFollowRedirects = follow
+            setRequestProperty("User-Agent", UA)
+            setRequestProperty("Accept", "text/html,application/atom+xml,*/*")
         }
+
+    /**
+     * Blocking; call on a background dispatcher. Returns null when no
+     * release yet. Deliberately avoids api.github.com: unauthenticated
+     * API calls get 403 rate-limited on the teacher's network (seen on
+     * device 2026-12-31). Instead: /releases/latest redirect gives the
+     * tag, releases.atom gives the notes, expanded_assets lists the APK.
+     */
+    fun fetchLatest(): ReleaseInfo? {
+        // 1) Latest tag from the redirect target.
+        val tag: String
+        val latest = open("$REPO/releases/latest", follow = false)
         try {
-            if (conn.responseCode == 404) return null
-            if (conn.responseCode != 200) {
-                throw IllegalStateException("GitHub 返回 ${conn.responseCode}")
-            }
-            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val tag = json.optString("tag_name").removePrefix("v").trim()
-            if (tag.isEmpty()) return null
-            val assets = json.optJSONArray("assets")
-            var apkUrl = ""
-            var apkSize = 0L
-            if (assets != null) {
-                for (i in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(i)
-                    if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
-                        apkUrl = asset.optString("browser_download_url")
-                        apkSize = asset.optLong("size")
-                        break
-                    }
+            val location = latest.getHeaderField("Location") ?: return null
+            tag = location.substringAfterLast("/tag/").trim()
+            if (tag.isEmpty() || tag == location) return null
+        } finally {
+            latest.disconnect()
+        }
+        // 2) APK asset link from the expanded-assets fragment.
+        var apkUrl = ""
+        val assets = open("$REPO/releases/expanded_assets/$tag")
+        try {
+            if (assets.responseCode == 200) {
+                val html = assets.inputStream.bufferedReader().use { it.readText() }
+                val match = Regex("""href="([^"]+\.apk)"""", RegexOption.IGNORE_CASE)
+                    .find(html)
+                if (match != null) {
+                    apkUrl = URL(URL(REPO), match.groupValues[1]).toString()
                 }
             }
-            if (apkUrl.isEmpty()) return null
-            return ReleaseInfo(
-                versionName = tag,
-                notes = json.optString("body").trim(),
-                apkUrl = apkUrl,
-                apkSize = apkSize,
-            )
         } finally {
-            conn.disconnect()
+            assets.disconnect()
         }
+        if (apkUrl.isEmpty()) {
+            throw IllegalStateException("新版 $tag 还没附安装包，请稍后再试")
+        }
+        // 3) Release notes from the Atom feed (best effort).
+        var notes = ""
+        runCatching {
+            val atom = open("$REPO/releases.atom")
+            try {
+                if (atom.responseCode == 200) {
+                    val xml = atom.inputStream.bufferedReader().use { it.readText() }
+                    val entry = xml.substringAfter("<entry>", "")
+                    val content = Regex(
+                        "<content[^>]*>(.*?)</content>",
+                        RegexOption.DOT_MATCHES_ALL,
+                    ).find(entry)?.groupValues?.get(1) ?: ""
+                    notes = content
+                        .replace("&lt;", "<").replace("&gt;", ">")
+                        .replace("&quot;", "\"").replace("&#39;", "'")
+                        .replace("&amp;", "&")
+                        .replace(Regex("<br\\s*/?>"), "\n")
+                        .replace(Regex("</p>\\s*<p>"), "\n\n")
+                        .replace(Regex("<[^>]+>"), "")
+                        .trim()
+                }
+            } finally {
+                atom.disconnect()
+            }
+        }
+        return ReleaseInfo(
+            versionName = tag.removePrefix("v"),
+            notes = notes,
+            apkUrl = apkUrl,
+            apkSize = 0,
+        )
     }
 
     /** True when [latest] is a higher dotted version than [current]. */
@@ -100,7 +137,7 @@ object Updater {
                 connectTimeout = 15_000
                 readTimeout = 60_000
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "TeacherPodcast-Android")
+                setRequestProperty("User-Agent", UA)
             }
             try {
                 val code = conn.responseCode

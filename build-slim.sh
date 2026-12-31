@@ -13,16 +13,11 @@ export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export GRADLE_USER_HOME="$HOME/workspace/tools/gradle-home"
 export GRADLE_DAEMON_BIND_ADDRESS=::1
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-# 确保本地转发代理在跑
-if ! python3 -c "import socket; s=socket.socket(socket.AF_INET6); s.settimeout(2); s.connect(('::1',18080))" 2>/dev/null; then
-  nohup python3 ../local-proxy.py > /tmp/local-proxy.log 2>&1 &
-  sleep 1
-fi
-"$HOME/workspace/tools/gradle/gradle-9.9.2/bin/gradle" assembleRelease --offline \
+# 无socket构建: --no-daemon + Kotlin同进程, 不连回环端口, 零审批卡(离线不需代理)
+GRADLE_OPTS="-Xmx1400m" "$HOME/workspace/tools/gradle/gradle-9.9.2/bin/gradle" assembleRelease --offline --no-daemon \
   --max-workers=1 \
-  -Dorg.gradle.jvmargs="-Xmx1400m -Dfile.encoding=UTF-8" \
   -Dkotlin.compiler.execution.strategy=in-process \
   --console=plain
 APK=app/build/outputs/apk/release/app-release.apk
-cp "$APK" ../老师播客-v0.3.0.apk
-ls -lh ../老师播客-v0.3.0.apk
+cp "$APK" ../老师播客-v0.3.8.apk
+ls -lh ../老师播客-v0.3.8.apk

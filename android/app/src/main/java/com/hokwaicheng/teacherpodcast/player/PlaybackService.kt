@@ -1,35 +1,69 @@
 package com.hokwaicheng.teacherpodcast.player
 
+import android.content.Context
+import android.media.audiofx.LoudnessEnhancer
+import android.os.Bundle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 
 /**
  * Foreground playback service. MediaSessionService supplies the media
  * notification, lock-screen controls and headset-button handling;
  * audio focus + becoming-noisy (headphones unplugged) pause are built in.
+ *
+ * Listening effects: silence skipping (Media3 processor) and voice
+ * boost (LoudnessEnhancer on the player audio session), toggled via
+ * the SET_AUDIO custom session command and persisted in prefs.
  */
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
+    private val silenceProcessor = SilenceSkippingAudioProcessor()
+    private var loudness: LoudnessEnhancer? = null
+    private var playerRef: ExoPlayer? = null
 
     override fun onCreate() {
         super.onCreate()
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        silenceProcessor.setEnabled(prefs.getBoolean("skip_silence", false))
         // Bilibili streams check Referer; harmless for podcast CDNs.
+        // NOTE: a browser UA gets HTTP 403 from Ximalaya/wavpub CDNs
+        // (verified 2026-12-31: 忽左忽右/日谈公园/半拿铁 all 403 with
+        // Chrome UA, 206 with an app UA). Keep an app UA; Referer is
+        // added per-host below only for Bilibili streams.
         val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(
-                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
-                    "Chrome/120 Mobile Safari/537.36",
-            )
-            .setDefaultRequestProperties(
-                mapOf("Referer" to "https://www.bilibili.com/"),
-            )
+            .setUserAgent("TeacherPodcast/0.3.2 (Android; ExoPlayer)")
+        val resolvingFactory = androidx.media3.datasource.ResolvingDataSource.Factory(
+            httpFactory,
+        ) { dataSpec ->
+            val host = dataSpec.uri.host ?: ""
+            if (host.contains("bilivideo") || host.contains("bilibili")) {
+                dataSpec.withRequestHeaders(
+                    mapOf("Referer" to "https://www.bilibili.com/"),
+                )
+            } else {
+                dataSpec
+            }
+        }
+        // Stock renderers on purpose (2026-12-31): the custom audio
+        // sink with SilenceSkippingAudioProcessor is a suspect in
+        // the endless-buffering bug; basic playback first, effects
+        // re-added only after proven on the teacher's phone.
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(resolvingFactory))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -41,15 +75,63 @@ class PlaybackService : MediaSessionService() {
             .setSeekBackIncrementMs(15_000)
             .setSeekForwardIncrementMs(30_000)
             .build()
-        mediaSession = MediaSession.Builder(this, player).build()
+        playerRef = player
+        applyVoiceBoost(prefs.getBoolean("voice_boost", false))
+        mediaSession = MediaSession.Builder(this, player)
+            .setCallback(object : MediaSession.Callback {
+                override fun onConnect(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                ): MediaSession.ConnectionResult =
+                    MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                        .setAvailableSessionCommands(
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                                .buildUpon()
+                                .add(SessionCommand(ACTION_SET_AUDIO, Bundle.EMPTY))
+                                .build(),
+                        )
+                        .build()
+
+                override fun onCustomCommand(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    customCommand: SessionCommand,
+                    args: Bundle,
+                ): ListenableFuture<SessionResult> {
+                    if (customCommand.customAction == ACTION_SET_AUDIO) {
+                        silenceProcessor.setEnabled(args.getBoolean("skipSilence"))
+                        applyVoiceBoost(args.getBoolean("voiceBoost"))
+                    }
+                    return Futures.immediateFuture(
+                        SessionResult(SessionResult.RESULT_SUCCESS),
+                    )
+                }
+            })
+            .build()
+    }
+
+    private fun applyVoiceBoost(on: Boolean) {
+        runCatching {
+            if (on) {
+                val sessionId = playerRef?.audioSessionId ?: return
+                if (sessionId == C.AUDIO_SESSION_ID_UNSET) return
+                if (loudness == null) {
+                    loudness = LoudnessEnhancer(sessionId).apply {
+                        // ~+6dB target gain evens out quiet guests.
+                        setTargetGain(600)
+                    }
+                }
+                loudness?.enabled = true
+            } else {
+                loudness?.enabled = false
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
-        // Swiping the app away while playing keeps the episode going
-        // (notification still controls it); paused playback stops the service.
         val player = mediaSession?.player
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
             stopSelf()
@@ -58,11 +140,18 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        runCatching { loudness?.release() }
+        loudness = null
         mediaSession?.run {
             player.release()
             release()
             mediaSession = null
         }
         super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_SET_AUDIO =
+            "com.hokwaicheng.teacherpodcast.SET_AUDIO"
     }
 }
