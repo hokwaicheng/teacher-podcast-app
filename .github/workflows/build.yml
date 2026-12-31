@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build release APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -23,8 +23,6 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # No gradle-wrapper.jar in the repo (snapshot pushes are text-only),
-      # so CI provides Gradle directly at the pinned version.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -33,38 +31,45 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      - name: Build debug APK
-        working-directory: android
-        run: gradle assembleDebug --stacktrace
-
-      - name: Report APK size
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ls -lh android/app/build/outputs/apk/debug/
-          du -h android/app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p signing
+          echo "$KEYSTORE_BASE64" | base64 -d > signing/teacher-podcast.keystore
+          cat > signing/keystore.properties <<EOF
+          storeFile=teacher-podcast.keystore
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+
+      - name: Build release APK
+        working-directory: android
+        run: gradle assembleRelease --stacktrace
+
+      - name: Read version
+        id: version
+        run: |
+          V=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
+          echo "name=$V" >> "$GITHUB_OUTPUT"
+          cp android/app/build/outputs/apk/release/app-release.apk "老师播客-v$V.apk"
+          ls -lh "老师播客-v$V.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: teacher-podcast-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: teacher-podcast-release-apk
+          path: 老师播客-v*.apk
           if-no-files-found: error
 
-  release:
-    name: Publish Release APK
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download APK artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: teacher-podcast-debug-apk
-
-      # Debug-signed until ticket 8 adds the release keystore.
-      - name: Create GitHub Release
+      - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          files: app-debug.apk
+          tag_name: v${{ steps.version.outputs.name }}
+          name: 老师播客 v${{ steps.version.outputs.name }}
+          files: 老师播客-v${{ steps.version.outputs.name }}.apk
           generate_release_notes: true
