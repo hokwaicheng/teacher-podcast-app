@@ -9,6 +9,13 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.9", "2026-12-31",
+            "界面打磨：播放器黑胶标签只放节目短名、介绍链接收成短标签、" +
+                "打点改文字行；首页订阅改四列封面网格收起两行一屏看完、" +
+                "没封面用文字封面、今日更新为空收起；节目页排序 chips 横排不换行、" +
+                "期标题去重复节目名和日期、信息行去掉播过次数。",
+        ),
+        ChangelogEntry(
             "0.3.8", "2026-12-31",
             "点播退回同步整队列启动（改点播对应时引入的异步补尾巴会让所点期" +
                 "进不了播放器、一直转圈），加看门狗自动重连重播。",

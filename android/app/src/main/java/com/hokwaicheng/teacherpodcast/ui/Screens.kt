@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -99,6 +100,46 @@ fun CoverImage(url: String, size: androidx.compose.ui.unit.Dp, modifier: Modifie
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(size / 2),
+            )
+        }
+    }
+}
+
+/** Grid cover: real artwork, else a text cover in a muted palette. */
+@Composable
+fun ShowCover(show: ShowEntity) {
+    val palette = listOf(
+        Color(0xFF2F5D50) to Color(0xFFF5F1E8),
+        Color(0xFFDCE9F5) to Color(0xFF24507A),
+        Color(0xFF3A2E28) to Color(0xFFE8D9C4),
+        Color(0xFFEFE6D8) to Color(0xFF7A5A2E),
+        Color(0xFFF3E3D8) to Color(0xFF9A4A24),
+        Color(0xFF2A2A2A) to Color(0xFFF5F1E8),
+    )
+    val (bg, fg) = palette[Math.floorMod(show.title.hashCode(), palette.size)]
+    Box(
+        modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (show.imageUrl.isNotEmpty()) {
+            AsyncImage(
+                model = show.imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = show.title.replace(Regex("[「」『』]"), ""),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = fg,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(6.dp),
             )
         }
     }
@@ -338,7 +379,7 @@ fun HomeScreen(state: AppState) {
                     state.tab = Tab.Mine
                 }
             }
-            items(history.take(3), key = { "history-" + it.id }) { episode ->
+            items(history.take(2), key = { "history-" + it.id }) { episode ->
                 HistoryRow(
                     state = state,
                     episode = episode,
@@ -357,50 +398,83 @@ fun HomeScreen(state: AppState) {
             }
         }
 
-        // A home third block: 今日更新 (shows with unheard new episodes).
+        // 今日更新 only when there is something new (polish item 2:
+        // empty block collapsed so home fits one screen).
         val updated = shows.filter { show ->
             (newCounts.firstOrNull { it.showUrl == show.rssUrl }?.count ?: 0L) > 0
         }
-        item {
-            SectionHeader(
-                "今日更新",
-                if (updated.isEmpty()) "暂无新期" else "${updated.size} 个节目",
-            )
-        }
-        if (updated.isEmpty()) {
+        if (updated.isNotEmpty()) {
             item {
-                Text(
-                    text = "订阅的节目有新期时会出现在这里。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
-                Hairline()
+                SectionHeader("今日更新", "${updated.size} 个节目")
             }
-        }
-        items(updated, key = { it.rssUrl }) { show ->
-            ShowRow(
-                show = show,
-                newCount = (newCounts.firstOrNull { it.showUrl == show.rssUrl }
-                    ?.count ?: 0L).toInt(),
-                episodeCount = (countByUrl[show.rssUrl] ?: 0L).toInt(),
-                refreshing = show.rssUrl in refreshing,
-                onClick = { state.openShow(show.rssUrl) },
-            )
+            items(updated, key = { it.rssUrl }) { show ->
+                ShowRow(
+                    show = show,
+                    newCount = (newCounts.firstOrNull { it.showUrl == show.rssUrl }
+                        ?.count ?: 0L).toInt(),
+                    episodeCount = (countByUrl[show.rssUrl] ?: 0L).toInt(),
+                    refreshing = show.rssUrl in refreshing,
+                    onClick = { state.openShow(show.rssUrl) },
+                )
+            }
         }
 
         item {
-            SectionHeader("订阅节目", "${shows.size} 个")
-        }
-        items(shows, key = { "sub-" + it.rssUrl }) { show ->
-            ShowRow(
-                show = show,
-                newCount = (newCounts.firstOrNull { it.showUrl == show.rssUrl }
-                    ?.count ?: 0L).toInt(),
-                episodeCount = (countByUrl[show.rssUrl] ?: 0L).toInt(),
-                refreshing = show.rssUrl in refreshing,
-                onClick = { state.openShow(show.rssUrl) },
-            )
+            var expanded by remember { mutableStateOf(false) }
+            SectionHeader(
+                "订阅节目",
+                if (expanded) "收起 ›" else "展开全部 ${shows.size} 个 ›",
+            ) { expanded = !expanded }
+            Spacer(Modifier.height(10.dp))
+            // Four-column cover grid, collapsed to two rows so home
+            // fits one screen (teacher, 2026-12-31).
+            val visible = if (expanded) shows else shows.take(8)
+            visible.chunked(4).forEach { rowShows ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    rowShows.forEach { show ->
+                        Column(
+                            modifier = Modifier.weight(1f)
+                                .clickable { state.openShow(show.rssUrl) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            ShowCover(show)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = show.title,
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            val epCount = (countByUrl[show.rssUrl] ?: 0L).toInt()
+                            Text(
+                                text = if (epCount > 0) {
+                                    "$epCount 期" +
+                                        if (show.rssUrl.startsWith("bilibili://")) {
+                                            " · B站"
+                                        } else {
+                                            ""
+                                        }
+                                } else {
+                                    "—"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 1,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    repeat(4 - rowShows.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
         }
     }
 }
@@ -446,8 +520,7 @@ private fun HistoryRow(
                     else -> "未开始"
                 }
                 Text(
-                    text = "${state.showTitleOf(episode.showUrl)} · " +
-                        "${fmtPlayedAt(episode.lastPlayedAt)} · $progressText",
+                    text = "${state.showTitleOf(episode.showUrl)} · $progressText",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -877,7 +950,7 @@ private fun EpisodeListScreen(state: AppState, showUrl: String) {
             ASearchField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = "搜嘉宾，如：朱延平",
+                placeholder = "搜这一节目",
                 onClear = { query = "" },
             )
             Spacer(Modifier.height(14.dp))
@@ -1123,11 +1196,7 @@ fun EpisodeRow(
                         append(
                             "${fmtDate(episode.pubDate)} · " +
                                 "${fmtDuration(episode.durationSec)} · $status" +
-                                if (episode.playCount > 0) {
-                                    " · 我播过${episode.playCount}次"
-                                } else {
-                                    ""
-                                } +
+                                "" +
                                 if (episode.favorite) " · 已收藏" else "",
                         )
                     },
@@ -1425,7 +1494,7 @@ private fun SortChips(state: AppState, show: ShowEntity?) {
                         shape = RoundedCornerShape(99.dp),
                     )
                     .clickable { state.updateEpisodeSort(sort) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 13.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -1433,6 +1502,8 @@ private fun SortChips(state: AppState, show: ShowEntity?) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (selected) MaterialTheme.colorScheme.onPrimary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
@@ -1443,11 +1514,12 @@ private fun SortChips(state: AppState, show: ShowEntity?) {
                     .border(1.dp, MaterialTheme.colorScheme.outline,
                         RoundedCornerShape(99.dp))
                     .clickable { moreOpen = true }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 13.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("更多", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, softWrap = false)
             }
             DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
                 DropdownMenuItem(

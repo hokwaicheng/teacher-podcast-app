@@ -19,5 +19,5 @@ GRADLE_OPTS="-Xmx1400m" "$HOME/workspace/tools/gradle/gradle-9.9.2/bin/gradle" a
   -Dkotlin.compiler.execution.strategy=in-process \
   --console=plain
 APK=app/build/outputs/apk/release/app-release.apk
-cp "$APK" ../老师播客-v0.3.8.apk
-ls -lh ../老师播客-v0.3.8.apk
+cp "$APK" ../老师播客-v0.3.9.apk
+ls -lh ../老师播客-v0.3.9.apk

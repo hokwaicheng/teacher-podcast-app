@@ -76,8 +76,13 @@ fun displayTitle(title: String, showTitle: String = ""): String {
         if (stripped == t) return@repeat
         t = stripped
     }
+    // Bracketed date anywhere near the head: 王局拍案（20220511）｜…
+    t = t.replace(Regex("""[（(]\d{8}[）)]"""), "").trim()
     // Show-name prefix (exact or its head before separators).
-    val showHeads = listOf(showTitle, showTitle.substringBefore("|").trim(),
+    val bareShow = showTitle.replace(Regex("[「」『』]"), "")
+    val showHeads = listOf(showTitle, bareShow,
+        bareShow.substringBefore("搬自").trim(),
+        showTitle.substringBefore("|").trim(),
         showTitle.substringBefore("·").trim())
         .filter { it.length >= 2 }.distinct().sortedByDescending { it.length }
     for (head in showHeads) {

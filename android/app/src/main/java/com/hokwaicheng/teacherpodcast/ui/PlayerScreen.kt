@@ -233,10 +233,13 @@ fun PlayerScreen(state: AppState) {
                                     },
                                     onDragEnd = {
                                         when {
+                                            // 左滑回节目选择界面 (teacher,
+                                            // 2026-12-31); 下滑同样返回,
+                                            // 右滑上一期.
+                                            totalX < -180.toFloat() ->
+                                                state.tab = Tab.Shows
                                             totalY > 420.toFloat() ->
                                                 state.tab = Tab.Shows
-                                            totalX < -330.toFloat() ->
-                                                state.player.playNext()
                                             totalX > 330.toFloat() ->
                                                 state.player.playPrevious()
                                         }
@@ -501,12 +504,6 @@ fun PlayerScreen(state: AppState) {
                 TranscriptSection(state, playerState.episodeId, playerState.positionMs)
                 UpNextSection(state)
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "息屏、锁屏、通知栏和耳机线控都能控制播放。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
             }
         }
     }
@@ -645,8 +642,7 @@ private fun UpNextSection(state: AppState) {
     }
     if (queue.isEmpty()) {
         Text(
-            text = "在期数列表点「⋮」可加入待播或下一首播放，跨节目混排；" +
-                "播完当前期先播待播，待播空了再同节目连播。",
+            text = "期数行左滑加入待播。",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
@@ -777,11 +773,16 @@ private fun NotesSection(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
-        Button(
+        TextButton(
             onClick = { draft = ""; showDialog = true },
             modifier = Modifier.heightIn(min = 56.dp),
         ) {
-            Text("在 ${fmtClock(positionMs)} 打点", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "在 ${fmtClock(positionMs)} 打点 ›",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
     if (notes.isNotEmpty() && durationMs > 0) {
@@ -952,18 +953,34 @@ private fun DescriptionSection(state: AppState, episodeId: String?) {
     }
     Spacer(Modifier.height(8.dp))
     Text(
-        text = clean.take(2000),
+        text = clean.replace(Regex("https?://[^\\s）)】]+"), "")
+            .replace(Regex("\\n{3,}"), "\n\n").trim().take(2000),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth(),
     )
-    links.forEach { link ->
-        TextButton(
-            onClick = { runCatching { uriHandler.openUri(link) } },
-            modifier = Modifier.heightIn(min = 52.dp),
-        ) {
-            Text(link, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
+    if (links.isNotEmpty()) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            links.forEach { link ->
+                val label = when {
+                    "youtube" in link -> "原视频 ›"
+                    "comments" in link -> "留言 ›"
+                    "firstory" in link -> "Firstory ›"
+                    "bilibili" in link -> "B站 ›"
+                    else -> link.substringAfter("://").substringBefore("/") + " ›"
+                }
+                TextButton(
+                    onClick = { runCatching { uriHandler.openUri(link) } },
+                    modifier = Modifier.heightIn(min = 52.dp),
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.secondary,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
@@ -1009,80 +1026,52 @@ private fun VinylDisc(showTitle: String, isPlaying: Boolean) {
             drawCircle(color = Color(0xFFB4552D), radius = r * 0.42f)
             drawCircle(color = Color(0xFFFCFCF9), radius = r * 0.045f)
         }
-        Text(
-            text = showTitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFFFF3DC),
-            textAlign = TextAlign.Center,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 82.dp),
-        )
-    }
-}
-
-/** C FM dial: tick scale 88-108, vermilion fill, ink needle at progress. */
-@Composable
-private fun FmDial(fraction: Float) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.fillMaxWidth().height(30.dp)) {
-            // tick marks
-            Row(
-                modifier = Modifier.fillMaxWidth().align(Alignment.Center),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                repeat(21) { i ->
-                    Box(
-                        modifier = Modifier.width(1.dp)
-                            .height(if (i % 5 == 0) 14.dp else 8.dp)
-                            .background(MaterialTheme.colorScheme.outline),
-                    )
-                }
-            }
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.align(Alignment.Center),
-            )
-            Box(
-                modifier = Modifier.align(Alignment.CenterStart)
-                    .fillMaxWidth(fraction.coerceIn(0.01f, 1f))
-                    .height(3.dp)
-                    .background(MaterialTheme.colorScheme.secondary),
-            )
-            // needle
-            Box(
-                modifier = Modifier.fillMaxWidth().align(Alignment.Center),
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(fraction.coerceIn(0.005f, 1f)),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Box(
-                        modifier = Modifier.width(3.dp).height(26.dp)
-                            .background(MaterialTheme.colorScheme.onSurface),
-                    )
-                }
-            }
+        // Label: short name only, source as small sub-line (polish item 1).
+        val labelMain = showTitle
+            .replace(Regex("[「」『』《》]"), "")
+            .substringBefore("搬自").substringBefore(" ").trim()
+            .ifEmpty { showTitle }
+        val labelSub = if (showTitle.contains("搬自")) {
+            "搬自 " + showTitle.substringAfter("搬自").trim()
+        } else {
+            ""
         }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            listOf("88", "92", "96", "100", "104", "108").forEachIndexed { i, label ->
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 78.dp),
+        ) {
+            Text(
+                text = labelMain,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFFF3DC),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (labelSub.isNotEmpty()) {
                 Text(
-                    text = label,
+                    text = labelSub,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = if (i == 0) Modifier else Modifier.weight(1f),
-                    textAlign = TextAlign.End,
+                    color = Color(0xFFFFF3DC).copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
                 )
             }
         }
-        Text(
-            text = "FM 103.3 · 老师电台",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
     }
+}
+
+/** C FM line only; tick scale removed in polish item 1. */
+@Composable
+private fun FmDial(fraction: Float) {
+    Text(
+        text = "FM 103.3 · 老师电台",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
 }
 
 /**
