@@ -253,8 +253,8 @@ class AppState(context: Context) {
         private set
 
     init {
-        val seedPresets = !prefs.getBoolean("presets_v040_seeded", false)
-        if (seedPresets) prefs.edit().putBoolean("presets_v040_seeded", true).apply()
+        val seedPresets = !prefs.getBoolean("presets_v050_seeded", false)
+        if (seedPresets) prefs.edit().putBoolean("presets_v050_seeded", true).apply()
         repo.start(seedPresets)
         player.connect()
         checkForUpdate(manual = false)

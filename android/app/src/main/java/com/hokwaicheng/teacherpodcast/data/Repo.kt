@@ -316,6 +316,19 @@ class Repo(
                 "https://feed.podbean.com/wangjupodcast/feed.xml",
                 "王志安的播客", "王志安 · 王局拍案",
             ),
+            // Math presets (teacher asked 2026-12-31).
+            preset(
+                "https://www.ximalaya.com/album/6310606.xml",
+                "大老李聊数学", "大老李 · 喜马拉雅源",
+            ),
+            preset(
+                "https://feed.firstory.me/rss/user/cmqozde52031601vq3nru4p4o",
+                "翻轉數學", "东海大学应数系",
+            ),
+            preset(
+                "https://feeds.soundon.fm/podcasts/27793b57-ff84-4a14-a28f-57f6b085c5a5.xml",
+                "下班後的數學教室", "阿滾＆一純 · 高中数学老师",
+            ),
             // Bilibili history UP主 presets (source may be unstable).
             preset(Bilibili.showUrl("3690981981423967"), "每天一点历史学", "B站 UP主 · 源可能不稳定"),
             preset(Bilibili.showUrl("10698584"), "唠点历史", "B站 UP主 · 源可能不稳定"),
