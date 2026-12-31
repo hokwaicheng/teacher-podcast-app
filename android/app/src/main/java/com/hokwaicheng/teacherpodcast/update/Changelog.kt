@@ -9,6 +9,10 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.20", "2027-01-01",
+            "左滑返回慢滑也认，不用快速甩。",
+        ),
+        ChangelogEntry(
             "0.3.19", "2027-01-01",
             "左滑返回换成熟手势识别，全页面向左滑返回上一级。",
         ),

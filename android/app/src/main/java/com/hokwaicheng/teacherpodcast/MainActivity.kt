@@ -205,20 +205,36 @@ private fun AppRoot(state: AppState) {
                 // Initial-pass passive observer: never consumes, so
                 // scrolls/sliders/chips keep working; fires mid-swipe.
                 .pointerInput(Unit) {
-                    // Battle-tested drag detector (the passive
-                    // observer never fired on the teacher's phone,
-                    // 2027-01-01). Child sliders/chips consume their
-                    // own horizontal drags first.
-                    var totalX = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { totalX = 0f },
-                        onDragEnd = {
-                            if (totalX < -160f) state.goBack()
-                        },
-                        onHorizontalDrag = { _, dragAmount ->
-                            totalX += dragAmount
-                        },
-                    )
+                    // Left-swipe back, slow or fast (teacher,
+                    // 2027-01-01: slow swipes were stolen by the
+                    // vertical scroll). Watch in the Initial pass
+                    // and fire as soon as the swipe is clearly
+                    // leftward, before scroll can lock on.
+                    awaitPointerEventScope {
+                        while (true) {
+                            val down = awaitPointerEvent(PointerEventPass.Initial)
+                            if (down.type != PointerEventType.Press) continue
+                            val start = down.changes.first().position
+                            var fired = false
+                            while (true) {
+                                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = ev.changes.first()
+                                val dx = change.position.x - start.x
+                                val dy = change.position.y - start.y
+                                if (!fired && dx < -110f &&
+                                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.2f
+                                ) {
+                                    fired = true
+                                    change.consume()
+                                    state.goBack()
+                                }
+                                if (ev.type == PointerEventType.Release ||
+                                    ev.type == PointerEventType.Exit ||
+                                    !change.pressed
+                                ) break
+                            }
+                        }
+                    }
                 },
             color = MaterialTheme.colorScheme.background,
         ) {
