@@ -55,6 +55,7 @@ import com.hokwaicheng.teacherpodcast.ui.CoverImage
 import com.hokwaicheng.teacherpodcast.ui.HomeScreen
 import com.hokwaicheng.teacherpodcast.ui.MineScreen
 import com.hokwaicheng.teacherpodcast.ui.PlayerScreen
+import com.hokwaicheng.teacherpodcast.ui.SearchPreviewScreen
 import com.hokwaicheng.teacherpodcast.ui.ShowsScreen
 import com.hokwaicheng.teacherpodcast.ui.TeacherPodcastTheme
 import com.hokwaicheng.teacherpodcast.ui.ThemeMode
@@ -238,7 +239,9 @@ private fun AppRoot(state: AppState) {
                 },
             color = MaterialTheme.colorScheme.background,
         ) {
-            when (state.tab) {
+            if (state.previewResult != null) {
+                SearchPreviewScreen(state)
+            } else when (state.tab) {
                 Tab.Home -> HomeScreen(state)
                 Tab.Shows -> ShowsScreen(state)
                 Tab.Player -> PlayerScreen(state)

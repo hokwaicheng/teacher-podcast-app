@@ -696,7 +696,7 @@ fun ShowsScreen(state: AppState) {
 
 /** Preview a search result before subscribing: intro + recent episodes. */
 @Composable
-private fun SearchPreviewScreen(state: AppState) {
+fun SearchPreviewScreen(state: AppState) {
     val result = state.previewResult ?: return
     val feed = state.previewFeed
     val shows by state.shows.collectAsState()
@@ -708,7 +708,7 @@ private fun SearchPreviewScreen(state: AppState) {
     ) {
         item {
             Text(
-                text = "‹ 返回搜索结果",
+                text = "‹ 返回",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.heightIn(min = 48.dp)
