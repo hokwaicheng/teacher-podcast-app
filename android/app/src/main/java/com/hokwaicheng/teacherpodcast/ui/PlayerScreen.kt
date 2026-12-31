@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
@@ -214,6 +215,33 @@ fun PlayerScreen(state: AppState) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    // Whole-page left swipe back to show selection
+                    // (teacher, 2026-12-31). Passive observer: never
+                    // consumes, so scroll/slider keep working.
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val down = awaitPointerEvent()
+                                if (down.type != PointerEventType.Press) continue
+                                val start = down.changes.first().position
+                                var end = start
+                                while (true) {
+                                    val ev = awaitPointerEvent()
+                                    end = ev.changes.first().position
+                                    if (ev.type == PointerEventType.Release ||
+                                        ev.type == PointerEventType.Exit
+                                    ) break
+                                }
+                                val dx = end.x - start.x
+                                val dy = end.y - start.y
+                                if (dx < -180f && kotlin.math.abs(dx) >
+                                    kotlin.math.abs(dy) * 2
+                                ) {
+                                    state.tab = Tab.Shows
+                                }
+                            }
+                        }
+                    }
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

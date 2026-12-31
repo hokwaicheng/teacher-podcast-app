@@ -1,6 +1,9 @@
 package com.hokwaicheng.teacherpodcast.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,6 +57,8 @@ fun MineScreen(state: AppState) {
     val downloadProgress by state.downloadsManager.progress.collectAsState()
     val playerState by state.player.state.collectAsState()
     var showChangelog by remember { mutableStateOf(false) }
+    var favOpen by remember { mutableStateOf(false) }
+    var dlOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var pendingExportKind by remember { mutableStateOf("json") }
     var pendingImportKind by remember { mutableStateOf("json") }
@@ -143,45 +148,44 @@ fun MineScreen(state: AppState) {
         }
 
         item {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                    Text(text = "外观", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "外观",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                ThemeMode.entries.forEach { mode ->
+                    val selected = state.themeMode == mode
                     Text(
-                        text = "浅色是克制留白（默认），深色是同一版式的夜色版；跟随系统则随手机走。",
+                        text = mode.label,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    ThemeMode.entries.forEach { mode ->
-                        val selected = state.themeMode == mode
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 64.dp)
-                                .clickable { state.updateThemeMode(mode) }
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = mode.label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (selected) {
-                                    FontWeight.Bold
-                                } else {
-                                    FontWeight.Normal
-                                },
-                                modifier = Modifier.weight(1f),
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier
+                            .padding(start = 6.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else Color.Transparent,
                             )
-                            if (selected) {
-                                Icon(
-                                    imageVector = AppIcons.Check,
-                                    contentDescription = "已选",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(30.dp),
-                                )
-                            }
-                        }
-                    }
+                            .border(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline,
+                                RoundedCornerShape(99.dp),
+                            )
+                            .clickable { state.updateThemeMode(mode) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
             }
             Hairline()
         }
@@ -196,7 +200,7 @@ fun MineScreen(state: AppState) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("跳过空白", style = MaterialTheme.typography.bodyLarge)
-                            Text("自动剪掉停顿，节目听得更快",
+                            Text("暂时停用，修好播放后恢复",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -220,27 +224,32 @@ fun MineScreen(state: AppState) {
                             onCheckedChange = { state.updateVoiceBoost(it) },
                         )
                     }
-                    Text(
-                        text = "每节目倍速、跳片头片尾在节目期数页设置；" +
-                            "暂停久了恢复播放会自动退几秒。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
             }
             Hairline()
         }
 
         item {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                    Text(text = "备份与笔记", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "完整备份含订阅、进度、收藏、时间戳笔记；" +
-                            "OPML 只含订阅，可导入其他播客应用。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
+            var backupOpen by remember { mutableStateOf(false) }
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clickable { backupOpen = !backupOpen }
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "备份与恢复",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (backupOpen) "收起 ›" else "订阅 / 进度 / 笔记 ›",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (backupOpen) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -317,12 +326,17 @@ fun MineScreen(state: AppState) {
                         )
                     }
             }
+            }
             Hairline()
         }
 
         item {
-            SectionHeader("收藏", "${favorites.size} 期")
-            if (favorites.isEmpty()) {
+            SectionHeader("收藏", if (favOpen) "收起 ›" else "${favorites.size} 期 ›") {
+                favOpen = !favOpen
+            }
+            if (!favOpen) {
+                // collapsed for one-screen mine page
+            } else if (favorites.isEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "在期数列表或播放器里点星标，就能把喜欢的期收进来。",
@@ -332,7 +346,7 @@ fun MineScreen(state: AppState) {
             }
         }
 
-        items(favorites, key = { it.id }) { episode ->
+        items(if (favOpen) favorites else emptyList(), key = { it.id }) { episode ->
             EpisodeRow(
                 episode = episode,
                 showTitle = state.showTitleOf(episode.showUrl),
@@ -348,8 +362,12 @@ fun MineScreen(state: AppState) {
         item {
             val done = downloads.filter { it.downloadState == 2 }
             val totalMb = done.sumOf { it.downloadBytes } / 1024 / 1024
-            SectionHeader("离线下载", "已下 ${done.size} 期 · ${totalMb} MB")
-            if (downloads.isEmpty()) {
+            SectionHeader(
+                "离线下载",
+                if (dlOpen) "收起 ›" else "已下 ${done.size} 期 · ${totalMb} MB ›",
+            ) { dlOpen = !dlOpen }
+            if (!dlOpen) {
+            } else if (downloads.isEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "在期数列表点下载图标，下载后断网也能听；在这里可删除下载。",
@@ -359,7 +377,7 @@ fun MineScreen(state: AppState) {
             }
         }
 
-        items(downloads, key = { "dl-" + it.id }) { episode ->
+        items(if (dlOpen) downloads else emptyList(), key = { "dl-" + it.id }) { episode ->
             EpisodeRow(
                 episode = episode,
                 showTitle = state.showTitleOf(episode.showUrl),
@@ -377,17 +395,6 @@ fun MineScreen(state: AppState) {
 
         item {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                    Text(text = "关于", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "老师播客 v${state.currentVersion}。已预置多个节目和 B站历史 UP主，" +
-                            "可搜节目名订阅，也可粘 RSS / B站 / 喜马拉雅链接添加；" +
-                            "进度存在手机本地，杀掉重开也能续播。B站源可能不稳定。" +
-                            "打开应用会自动检查新版，也可在这里手动检查；" +
-                            "下载在应用内完成，安装最后一步需您点确认。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier

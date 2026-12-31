@@ -9,6 +9,12 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.10", "2026-12-31",
+            "播放器整个页面左滑回节目选择；我的页一屏化（外观一行胶囊、" +
+                "备份/收藏/离线收起、去掉关于长段）；预置节目补种，" +
+                "王志安的播客自动补进订阅。",
+        ),
+        ChangelogEntry(
             "0.3.9", "2026-12-31",
             "界面打磨：播放器黑胶标签只放节目短名、介绍链接收成短标签、" +
                 "打点改文字行；首页订阅改四列封面网格收起两行一屏看完、" +
