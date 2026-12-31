@@ -503,13 +503,25 @@ class PlayerController(
             // Bilibili streams resolve at play time (URLs expire);
             // resolve the first few queue items, the rest on transition.
             scope.launch {
+                var resolveError: String? = null
                 withContext(Dispatchers.IO) {
                     needsResolve.forEach { ep ->
                         runCatching { resolveStream(ep.audioUrl) }
                             .onSuccess { (stream, _) -> resolvedStreams[ep.id] = stream }
+                            .onFailure {
+                                if (ep.id == episode.id) {
+                                    resolveError = it.message ?: "解析失败"
+                                }
+                            }
                     }
                 }
-                if (_state.value.episodeId == episode.id) {
+                if (_state.value.episodeId != episode.id) return@launch
+                if (resolveError != null) {
+                    _state.value = _state.value.copy(
+                        buffering = false,
+                        errorMessage = "这一期解析失败：$resolveError",
+                    )
+                } else {
                     startItems(player, items, episode, showTitle)
                 }
             }

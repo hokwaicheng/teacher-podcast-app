@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
@@ -219,25 +220,30 @@ fun PlayerScreen(state: AppState) {
                     // (teacher, 2026-12-31). Passive observer: never
                     // consumes, so scroll/slider keep working.
                     .pointerInput(Unit) {
+                        // Initial pass: see the gesture before the
+                        // scrollable column consumes it; trigger
+                        // mid-swipe, not on release (release position
+                        // is unreliable once scroll takes over).
                         awaitPointerEventScope {
                             while (true) {
-                                val down = awaitPointerEvent()
+                                val down = awaitPointerEvent(PointerEventPass.Initial)
                                 if (down.type != PointerEventType.Press) continue
                                 val start = down.changes.first().position
-                                var end = start
+                                var fired = false
                                 while (true) {
-                                    val ev = awaitPointerEvent()
-                                    end = ev.changes.first().position
+                                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                    val pos = ev.changes.first().position
+                                    val dx = pos.x - start.x
+                                    val dy = pos.y - start.y
+                                    if (!fired && dx < -150f &&
+                                        kotlin.math.abs(dx) > kotlin.math.abs(dy)
+                                    ) {
+                                        fired = true
+                                        state.tab = Tab.Shows
+                                    }
                                     if (ev.type == PointerEventType.Release ||
                                         ev.type == PointerEventType.Exit
                                     ) break
-                                }
-                                val dx = end.x - start.x
-                                val dy = end.y - start.y
-                                if (dx < -180f && kotlin.math.abs(dx) >
-                                    kotlin.math.abs(dy) * 2
-                                ) {
-                                    state.tab = Tab.Shows
                                 }
                             }
                         }

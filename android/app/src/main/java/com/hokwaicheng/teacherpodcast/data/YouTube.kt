@@ -149,15 +149,38 @@ object YouTube {
     /** Resolve a playable audio stream URL + duration seconds. */
     fun resolveAudio(audioUrl: String): Pair<String, Long> {
         val videoId = audioUrl.removePrefix("youtube://video/")
+        var lastError: Exception? = null
+        for (client in CLIENTS) {
+            try {
+                return resolveWithClient(videoId, client)
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw IllegalStateException(
+            "YouTube 连不上（${lastError?.message ?: "未知"}）。" +
+                "YouTube 需要能直连的网络，检查代理/VPN 是否覆盖本 App。",
+        )
+    }
+
+    private val CLIENTS = listOf(
+        Triple("ANDROID", "20.10.38", 35),
+        Triple("ANDROID", "19.47.53", 34),
+    )
+
+    private fun resolveWithClient(
+        videoId: String,
+        client: Triple<String, String, Int>,
+    ): Pair<String, Long> {
         val body = JSONObject()
             .put(
                 "context",
                 JSONObject().put(
                     "client",
                     JSONObject()
-                        .put("clientName", "ANDROID")
-                        .put("clientVersion", "20.10.38")
-                        .put("androidSdkVersion", 35)
+                        .put("clientName", client.first)
+                        .put("clientVersion", client.second)
+                        .put("androidSdkVersion", client.third)
                         .put("hl", "zh-TW")
                         .put("gl", "TW"),
                 ),
