@@ -456,6 +456,8 @@ fun HomeScreen(state: AppState) {
                                     "$epCount 期" +
                                         if (show.rssUrl.startsWith("bilibili://")) {
                                             " · B站"
+                                        } else if (show.rssUrl.startsWith("youtube://")) {
+                                            " · YouTube"
                                         } else {
                                             ""
                                         }
@@ -888,7 +890,7 @@ private fun ShowListScreen(state: AppState) {
             ) {
                 Icon(AppIcons.Add, contentDescription = null, Modifier.size(24.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(text = "添加节目（RSS / B站 / 喜马拉雅链接）", style = MaterialTheme.typography.titleMedium)
+                Text(text = "添加节目（RSS / B站 / YouTube / 喜马拉雅）", style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -1412,7 +1414,7 @@ fun AddShowDialog(state: AppState) {
             Column {
                 Text(
                     text = "粘 RSS 地址、B站 UP主主页链接或 UID、喜马拉雅专辑链接，" +
-                        "添加后出现在节目列表里。B站源可能不稳定；" +
+                        "添加后出现在节目列表里。B站/YouTube 源可能不稳定；" +
                         "喜马拉雅付费专辑只播免费集。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1424,7 +1426,7 @@ fun AddShowDialog(state: AppState) {
                         url = it
                         error = null
                     },
-                    placeholder = { Text("RSS / space.bilibili.com/… / ximalaya.com/album/…") },
+                    placeholder = { Text("RSS / B站UP主 / YouTube频道 / 喜马拉雅专辑链接") },
                     singleLine = false,
                     maxLines = 3,
                     enabled = !busy,

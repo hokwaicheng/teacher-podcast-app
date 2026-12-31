@@ -49,6 +49,8 @@ class Downloads(
                 val bytes = withContext(Dispatchers.IO) {
                     val source = if (Bilibili.isBilibiliAudio(episode.audioUrl)) {
                         Bilibili.resolveAudio(episode.audioUrl).first
+                    } else if (YouTube.isYouTubeAudio(episode.audioUrl)) {
+                        YouTube.resolveAudio(episode.audioUrl).first
                     } else {
                         episode.audioUrl
                     }

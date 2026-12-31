@@ -54,6 +54,13 @@ class PlaybackService : MediaSessionService() {
                 dataSpec.withRequestHeaders(
                     mapOf("Referer" to "https://www.bilibili.com/"),
                 )
+            } else if (host.contains("googlevideo")) {
+                dataSpec.withRequestHeaders(
+                    mapOf(
+                        "User-Agent" to
+                            "com.google.android.youtube/20.10.38 (Linux; U; Android 15) gzip",
+                    ),
+                )
             } else {
                 dataSpec
             }

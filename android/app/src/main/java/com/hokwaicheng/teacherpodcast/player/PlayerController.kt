@@ -9,6 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.hokwaicheng.teacherpodcast.data.Bilibili
+import com.hokwaicheng.teacherpodcast.data.YouTube
 import com.hokwaicheng.teacherpodcast.data.EpisodeEntity
 import com.hokwaicheng.teacherpodcast.data.Repo
 import kotlinx.coroutines.CoroutineScope
@@ -491,7 +492,8 @@ class PlayerController(
         queueEpisodes = items
         queueShowTitle = showTitle
         val needsResolve = items.take(3).filter {
-            Bilibili.isBilibiliAudio(it.audioUrl) &&
+            (Bilibili.isBilibiliAudio(it.audioUrl) ||
+                YouTube.isYouTubeAudio(it.audioUrl)) &&
                 it.id !in resolvedStreams &&
                 !(it.downloadPath.isNotEmpty() && java.io.File(it.downloadPath).exists())
         }
@@ -503,7 +505,7 @@ class PlayerController(
             scope.launch {
                 withContext(Dispatchers.IO) {
                     needsResolve.forEach { ep ->
-                        runCatching { Bilibili.resolveAudio(ep.audioUrl) }
+                        runCatching { resolveStream(ep.audioUrl) }
                             .onSuccess { (stream, _) -> resolvedStreams[ep.id] = stream }
                     }
                 }
@@ -553,7 +555,14 @@ class PlayerController(
         player.play()
     }
 
-    /** Resolve Bilibili streams for the next two items and swap them in. */
+    private fun resolveStream(audioUrl: String): Pair<String, Long> =
+        if (YouTube.isYouTubeAudio(audioUrl)) {
+            YouTube.resolveAudio(audioUrl)
+        } else {
+            Bilibili.resolveAudio(audioUrl)
+        }
+
+    /** Resolve Bilibili/YouTube streams for the next two items and swap them in. */
     private fun resolveUpcoming() {
         val player = controller ?: return
         for (offset in 1..2) {
@@ -561,13 +570,16 @@ class PlayerController(
             if (index >= player.mediaItemCount) continue
             val epId = player.getMediaItemAt(index).mediaId
             val ep = queueEpisodes.firstOrNull { it.id == epId } ?: continue
-            if (!Bilibili.isBilibiliAudio(ep.audioUrl) || ep.id in resolvedStreams) continue
+            if ((!Bilibili.isBilibiliAudio(ep.audioUrl) &&
+                    !YouTube.isYouTubeAudio(ep.audioUrl)) ||
+                ep.id in resolvedStreams
+            ) continue
             if (ep.downloadPath.isNotEmpty() &&
                 java.io.File(ep.downloadPath).exists()
             ) continue
             scope.launch {
                 val stream = withContext(Dispatchers.IO) {
-                    runCatching { Bilibili.resolveAudio(ep.audioUrl).first }.getOrNull()
+                    runCatching { resolveStream(ep.audioUrl).first }.getOrNull()
                 } ?: return@launch
                 resolvedStreams[ep.id] = stream
                 if (index < player.mediaItemCount &&

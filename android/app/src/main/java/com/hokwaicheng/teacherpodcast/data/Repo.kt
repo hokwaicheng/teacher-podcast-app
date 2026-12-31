@@ -92,6 +92,8 @@ class Repo(
             val feed = withContext(Dispatchers.IO) {
                 if (Bilibili.isBilibiliShow(rssUrl)) {
                     Bilibili.fetchFeed(rssUrl.removePrefix("bilibili://user/"))
+                } else if (YouTube.isYouTubeShow(rssUrl)) {
+                    YouTube.fetchFeed(rssUrl.removePrefix("youtube://channel/"))
                 } else {
                     Rss.fetchAndParse(rssUrl)
                 }
@@ -182,7 +184,7 @@ class Repo(
     suspend fun addShow(rawUrl: String): Result<String> {
         val url = normalizeInput(rawUrl)
             ?: return Result.failure(
-                IllegalStateException("没认出这个地址：可粘 RSS、B站 UP主主页链接/UID、喜马拉雅专辑链接"),
+                IllegalStateException("没认出这个地址：可粘 RSS、B站 UP主主页、YouTube 频道、喜马拉雅专辑链接"),
             )
         if (dao.shows().first().any { it.rssUrl == url }) {
             return Result.failure(IllegalStateException("这个节目已经订阅了"))
@@ -249,6 +251,7 @@ class Repo(
         fun normalizeInput(raw: String): String? {
             val text = raw.trim()
             Bilibili.parseUid(text)?.let { return Bilibili.showUrl(it) }
+            YouTube.parseChannelId(text)?.let { return YouTube.showUrl(it) }
             Regex("""ximalaya\.com/album/(\d+)""").find(text)?.let {
                 return "https://www.ximalaya.com/album/${it.groupValues[1]}.xml"
             }
@@ -328,6 +331,11 @@ class Repo(
             preset(
                 "https://feeds.soundon.fm/podcasts/27793b57-ff84-4a14-a28f-57f6b085c5a5.xml",
                 "下班後的數學教室", "阿滾＆一純 · 高中数学老师",
+            ),
+            // YouTube channel preset (teacher asked 2026-12-31).
+            preset(
+                YouTube.showUrl("UC3iK2GeyB_9GbgK5UzNoDaw"),
+                "Cheers Media | 有點意思", "沈玉琳《你不知道的事》· YouTube",
             ),
             // Bilibili history UP主 presets (source may be unstable).
             preset(Bilibili.showUrl("3690981981423967"), "每天一点历史学", "B站 UP主 · 源可能不稳定"),
