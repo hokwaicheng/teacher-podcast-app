@@ -9,6 +9,10 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.14", "2026-12-31",
+            "换新图标：老电台 FM 刻度，米纸底、朱红指针。",
+        ),
+        ChangelogEntry(
             "0.3.13", "2026-12-31",
             "新增 YouTube 频道订阅：粘频道链接即可，只播声音，列表为最近 15 条。" +
                 "预置 Cheers Media《你不知道的事》（沈玉琳），更新后自动进订阅。",
