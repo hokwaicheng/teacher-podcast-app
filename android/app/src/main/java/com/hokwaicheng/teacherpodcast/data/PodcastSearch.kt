@@ -49,7 +49,7 @@ object PodcastSearch {
                 out += SearchResult(
                     title = r.optString("collectionName").ifEmpty { r.optString("trackName") },
                     author = r.optString("artistName"),
-                    feedUrl = feed,
+                    feedUrl = feed.replaceFirst("http://", "https://"),
                     artworkUrl = r.optString("artworkUrl600")
                         .ifEmpty { r.optString("artworkUrl100") },
                     episodeCount = r.optInt("trackCount"),

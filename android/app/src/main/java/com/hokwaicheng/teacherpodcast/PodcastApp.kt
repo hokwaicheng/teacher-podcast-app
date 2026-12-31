@@ -451,7 +451,11 @@ class AppState(context: Context) {
         previewLoading = true
         scope.launch {
             val fetched = runCatching {
-                withContext(Dispatchers.IO) { Rss.fetchAndParse(result.feedUrl) }
+                withContext(Dispatchers.IO) {
+                    Rss.fetchAndParse(
+                        result.feedUrl.replaceFirst("http://", "https://"),
+                    )
+                }
             }
             if (previewResult?.feedUrl != result.feedUrl) return@launch
             previewLoading = false
