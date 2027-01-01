@@ -44,11 +44,20 @@ class PlaybackService : MediaSessionService() {
         // (verified 2026-12-31: 忽左忽右/日谈公园/半拿铁 all 403 with
         // Chrome UA, 206 with an app UA). Keep an app UA; Referer is
         // added per-host below only for Bilibili streams.
-        val httpFactory = DefaultHttpDataSource.Factory()
+        // IPv4-only DNS: home IPv6 DNS times out (WB measured
+        // 2027-01-01) and phone playback stalled on googlevideo/
+        // bilivideo while PC curl (IPv4) returned 206.
+        val okClient = okhttp3.OkHttpClient.Builder()
+            .dns { host ->
+                java.net.InetAddress.getAllByName(host)
+                    .filter { it is java.net.Inet4Address }
+                    .ifEmpty { java.net.InetAddress.getAllByName(host).toList() }
+            }
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        val httpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(okClient)
             .setUserAgent("TeacherPodcast/0.3.2 (Android; ExoPlayer)")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(30_000)
         val resolvingFactory = androidx.media3.datasource.ResolvingDataSource.Factory(
             httpFactory,
         ) { dataSpec ->
