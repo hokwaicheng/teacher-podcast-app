@@ -515,7 +515,7 @@ class PlayerController(
         val needsResolve = items.take(3).filter {
             (Bilibili.isBilibiliAudio(it.audioUrl) ||
                 YouTube.isYouTubeAudio(it.audioUrl)) &&
-                it.id !in resolvedStreams &&
+                (it.id == episode.id || it.id !in resolvedStreams) &&
                 !(it.downloadPath.isNotEmpty() && java.io.File(it.downloadPath).exists())
         }
         if (needsResolve.isEmpty()) {
@@ -584,6 +584,18 @@ class PlayerController(
         episode: EpisodeEntity,
         showTitle: String,
     ) {
+        if ((Bilibili.isBilibiliAudio(episode.audioUrl) ||
+                YouTube.isYouTubeAudio(episode.audioUrl)) &&
+            episode.id !in resolvedStreams &&
+            !(episode.downloadPath.isNotEmpty() &&
+                java.io.File(episode.downloadPath).exists())
+        ) {
+            _state.value = _state.value.copy(
+                buffering = false,
+                errorMessage = "这一期还没解析出音频链接，点重试或换一期。",
+            )
+            return
+        }
         player.shuffleModeEnabled = false
         player.repeatMode = Player.REPEAT_MODE_OFF
         player.stop()
