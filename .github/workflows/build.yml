@@ -47,6 +47,19 @@ jobs:
           keyPassword=$KEY_PASSWORD
           EOF
 
+      # Render the four tabs as PNGs (Roborazzi) for UI review.
+      - name: Screenshot tests
+        working-directory: android
+        run: gradle recordRoborazziDebug --stacktrace
+        continue-on-error: true
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: tab-screenshots
+          path: android/app/build/outputs/roborazzi/
+          if-no-files-found: ignore
+
       - name: Build release APK
         working-directory: android
         run: gradle assembleRelease --stacktrace
