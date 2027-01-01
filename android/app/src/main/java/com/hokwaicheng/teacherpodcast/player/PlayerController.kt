@@ -610,7 +610,17 @@ class PlayerController(
                 if (p.currentMediaItem?.mediaId != episode.id) return@launch
                 val present = (0 until p.mediaItemCount)
                     .map { p.getMediaItemAt(it).mediaId }.toSet()
-                val toAdd = tail.filter { it.id !in present }
+                // Never feed pseudo-URLs (youtube://, bilibili://)
+                // to the player: OkHttp throws Malformed URL /
+                // FAILED_RUNTIME_CHECK and kills current playback
+                // (2027-01-02). Only resolved/http/local tail items.
+                val toAdd = tail.filter {
+                    it.id !in present &&
+                        (it.id in resolvedStreams ||
+                            it.audioUrl.startsWith("http") ||
+                            (it.downloadPath.isNotEmpty() &&
+                                java.io.File(it.downloadPath).exists()))
+                }
                 if (toAdd.isNotEmpty()) {
                     p.addMediaItems(
                         toAdd.map { mediaItem(it, showTitles[it.id] ?: showTitle) },
