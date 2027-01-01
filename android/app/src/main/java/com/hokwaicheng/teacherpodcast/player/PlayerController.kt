@@ -173,7 +173,7 @@ class PlayerController(
                     "播放失败：音频源拒绝了请求（可能防盗链或链接过期），点重试或换一期。"
                 androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                 androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-                    "播放失败：网络连不上音频源（${error.cause?.javaClass?.simpleName ?: error.errorCodeName}），检查网络后重试。"
+                    "播放失败：网络连不上音频源（${error.cause?.message ?: error.errorCodeName}），检查网络后重试。"
                 androidx.media3.common.PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
                     "播放失败：音频文件不存在，源可能已下架。"
                 androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
