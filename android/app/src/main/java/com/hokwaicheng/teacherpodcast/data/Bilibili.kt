@@ -156,6 +156,19 @@ object Bilibili {
      * Also returns duration seconds from pagelist when available.
      */
     fun resolveAudio(audioUrl: String): Pair<String, Long> {
+        var last: Exception? = null
+        repeat(3) { attempt ->
+            try {
+                return resolveAudioOnce(audioUrl)
+            } catch (e: Exception) {
+                last = e
+                if (attempt < 2) Thread.sleep(1200)
+            }
+        }
+        throw last ?: IllegalStateException("B站解析失败")
+    }
+
+    private fun resolveAudioOnce(audioUrl: String): Pair<String, Long> {
         val bvid = audioUrl.removePrefix("bilibili://video/")
         val pages = getJson(
             "https://api.bilibili.com/x/player/pagelist?bvid=$bvid",
