@@ -48,11 +48,11 @@ class PlaybackService : MediaSessionService() {
         // 2027-01-01) and phone playback stalled on googlevideo/
         // bilivideo while PC curl (IPv4) returned 206.
         val okClient = okhttp3.OkHttpClient.Builder()
-            .dns { host ->
+            .dns(okhttp3.Dns { host ->
                 java.net.InetAddress.getAllByName(host)
                     .filter { it is java.net.Inet4Address }
                     .ifEmpty { java.net.InetAddress.getAllByName(host).toList() }
-            }
+            })
             .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .build()
