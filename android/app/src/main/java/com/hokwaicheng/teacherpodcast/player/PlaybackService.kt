@@ -46,6 +46,9 @@ class PlaybackService : MediaSessionService() {
         // added per-host below only for Bilibili streams.
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("TeacherPodcast/0.3.2 (Android; ExoPlayer)")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
         val resolvingFactory = androidx.media3.datasource.ResolvingDataSource.Factory(
             httpFactory,
         ) { dataSpec ->

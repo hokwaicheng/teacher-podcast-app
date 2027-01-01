@@ -9,6 +9,10 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.29", "2027-01-01",
+            "播放器允许跨协议跳转、超时放宽；网络失败提示带具体原因便于定位。",
+        ),
+        ChangelogEntry(
             "0.3.28", "2027-01-01",
             "B站取流失败自动重试三次（风控间歇性）。",
         ),
