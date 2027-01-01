@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.roborazzi)
 }
 
 // Permanent release signing key lives outside the repo
@@ -75,6 +76,12 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     lint {
         abortOnError = false
         checkReleaseBuilds = false
@@ -100,4 +107,13 @@ dependencies {
     // from the standard library (ponytail: no extra HTTP dependency).
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    // Screenshot tests only (Roborazzi): render the four tabs in CI
+    // for UI review. Never ships in the APK.
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.core)
 }
