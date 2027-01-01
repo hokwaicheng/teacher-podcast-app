@@ -322,7 +322,7 @@ class Repo(
                 "随机波动StochasticVolatility", "随机波动",
             ),
             preset(
-                "https://feed.podbean.com/wangjupodcast/feed.xml",
+                "youtube://channel/UCBKDRq35-L8xev4O7ZqBeLg",
                 "王志安的播客", "王志安 · 王局拍案",
             ),
             // Math presets (teacher asked 2026-12-31).

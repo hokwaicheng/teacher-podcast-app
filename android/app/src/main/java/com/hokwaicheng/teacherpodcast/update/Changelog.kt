@@ -9,6 +9,10 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.26", "2027-01-01",
+            "王志安换 YouTube 频道源（Podbean 源停更），最新期自动进来。",
+        ),
+        ChangelogEntry(
             "0.3.25", "2027-01-01",
             "播放器加「选期」：不用回节目页，直接挑任意一期播。",
         ),
