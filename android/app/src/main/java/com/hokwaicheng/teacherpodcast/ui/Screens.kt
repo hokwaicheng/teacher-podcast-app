@@ -376,7 +376,7 @@ fun HomeScreen(state: AppState) {
 
         if (history.isNotEmpty()) {
             item {
-                SectionHeader("最近播放", "全部历史 ›") {
+                SectionHeader("最近", "全部历史 ›") {
                     state.showHistoryPage = true
                     state.tab = Tab.Mine
                 }
@@ -407,7 +407,7 @@ fun HomeScreen(state: AppState) {
         }
         if (updated.isNotEmpty()) {
             item {
-                SectionHeader("今日更新", "${updated.size} 个节目")
+                SectionHeader("今日更新 · 已并入最近", "${updated.size} 个节目")
             }
             items(updated, key = { it.rssUrl }) { show ->
                 ShowRow(
@@ -430,7 +430,7 @@ fun HomeScreen(state: AppState) {
             Spacer(Modifier.height(10.dp))
             // Four-column cover grid, collapsed to two rows so home
             // fits one screen (teacher, 2026-12-31).
-            val visible = if (expanded) shows else shows.take(8)
+            val visible = if (expanded) shows else shows.take(4)
             visible.chunked(4).forEach { rowShows ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -522,7 +522,7 @@ fun HomeScreen(state: AppState) {
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                val visible = if (expandedCat == cat) entries else entries.take(4)
+                val visible = if (expandedCat == cat) entries else emptyList()
                 visible.chunked(4).forEach { rowEntries ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -1387,8 +1387,11 @@ fun EpisodeRow(
                     text = displayTitle(episode.title, showTitle),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (isCurrent) MaterialTheme.colorScheme.secondary
-                    else MaterialTheme.colorScheme.onSurface,
+                    color = when {
+                        isCurrent -> MaterialTheme.colorScheme.secondary
+                        episode.played -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

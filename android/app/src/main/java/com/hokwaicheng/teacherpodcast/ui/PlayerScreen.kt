@@ -372,7 +372,8 @@ fun PlayerScreen(state: AppState) {
                 )
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = fmtClock(shownPositionMs),
+                        text = if (dragging) "拖到 " + fmtClock(shownPositionMs)
+                        else fmtClock(shownPositionMs),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1056,7 +1057,7 @@ private fun VinylDisc(showTitle: String, isPlaying: Boolean) {
         }
     }
     Box(
-        modifier = Modifier.size(252.dp),
+        modifier = Modifier.size(224.dp),
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Canvas(

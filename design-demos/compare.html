@@ -1,0 +1,41 @@
+<!doctype html><meta charset=utf-8><style>
+body{margin:0;font-family:sans-serif;background:#eee}
+.row{display:flex;gap:16px;padding:16px}
+.phone{width:380px;background:#FAF7F0;border-radius:24px;padding:20px;box-sizing:border-box}
+h2{text-align:center;font-size:20px}
+.vinyl{width:240px;height:240px;border-radius:50%;background:repeating-radial-gradient(circle,#222 0 3px,#111 3px 6px);margin:10px auto;position:relative}
+.vinyl .c{position:absolute;inset:70px;border-radius:50%;background:#B5502A;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center}
+.half{height:150px;overflow:hidden}
+.half .vinyl{margin-top:-90px}
+.title{text-align:center;font-weight:bold;font-size:22px;margin:14px 0 4px}
+.sub{text-align:center;color:#777}
+.bar{height:6px;background:#ddd;border-radius:3px;margin:22px 0 6px}.bar i{display:block;width:30%;height:100%;background:#B5502A;border-radius:3px}
+.tools{display:flex;justify-content:space-around;color:#333;margin-top:18px}
+.sec{font-weight:bold;margin:18px 0 8px;font-size:18px}
+.item{padding:10px 0;border-bottom:1px solid #e5ded2}
+.badge{background:#B5502A;color:#fff;border-radius:6px;padding:1px 6px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.cover{aspect-ratio:1;border-radius:10px;background:linear-gradient(135deg,#2F5D50,#C89B5E)}
+.chips{display:flex;gap:8px}.chip{border:1px solid #bbb;border-radius:99px;padding:6px 14px}
+</style>
+<div class=row>
+<div class=phone><h2>黑胶 A：整圆居中</h2><div class=vinyl><div class=c>怡樂播客</div></div>
+<div class=title>997.趣谈2026年度热词</div><div class=sub>怡樂播客</div><div class=bar><i></i></div>
+<div class=tools><span>1.0x 倍速</span><span>打点</span><span>定时</span><span>选期</span></div></div>
+<div class=phone><h2>黑胶 B：半圆构图</h2><div class=half><div class=vinyl><div class=c>怡樂播客</div></div></div>
+<div class=title>997.趣谈2026年度热词</div><div class=sub>怡樂播客</div><div class=bar><i></i></div>
+<div class=tools><span>1.0x 倍速</span><span>打点</span><span>定时</span><span>选期</span></div></div>
+</div>
+<div class=row>
+<div class=phone><h2>首页 A：最近+今日更新合并</h2>
+<div class=sec>继续收听</div><div class=item>997.趣谈2026年度热词 · 听到 02:29</div>
+<div class=sec>最近</div><div class=item><span class=badge>新</span> 王局拍案20261231</div><div class=item>忽左忽右 527</div><div class=item>怡樂播客 996</div>
+<div class=sec>订阅</div><div class=grid><div class=cover></div><div class=cover></div><div class=cover></div><div class=cover></div></div>
+<div class=sec>按类发现</div><div class=chips><span class=chip>成长心理</span><span class=chip>历史人文</span><span class=chip>新闻时事</span></div></div>
+<div class=phone><h2>首页 B：今日更新独立+封面预览</h2>
+<div class=sec>继续收听</div><div class=item>997.趣谈2026年度热词 · 听到 02:29</div>
+<div class=sec>今日更新</div><div class=item>王局拍案20261231</div>
+<div class=sec>最近播放</div><div class=item>忽左忽右 527</div><div class=item>怡樂播客 996</div>
+<div class=sec>按类发现 · 历史人文</div><div class=grid><div class=cover></div><div class=cover></div><div class=cover></div><div class=cover></div></div>
+<div class=sec>按类发现 · 新闻时事</div><div class=grid><div class=cover></div><div class=cover></div><div class=cover></div><div class=cover></div></div></div>
+</div>

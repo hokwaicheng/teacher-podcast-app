@@ -264,13 +264,16 @@ private fun MiniPlayer(state: AppState) {
     if (playerState.episodeId == null || state.tab == Tab.Player) return
 
     Column(
-        modifier = Modifier.background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 72.dp)
+                .background(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                    androidx.compose.foundation.shape.RoundedCornerShape(99.dp),
+                )
+                .heightIn(min = 64.dp)
                 .clickable { state.tab = Tab.Player }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
