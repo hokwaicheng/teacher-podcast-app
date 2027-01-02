@@ -166,7 +166,7 @@ object YouTube {
             }
         }
         throw IllegalStateException(
-            "YouTube 连不上（NewPipe：${newPipeError?.javaClass?.simpleName} ${newPipeError?.message}；直连：${lastError?.message ?: "未知"}）。" +
+            "YouTube 连不上（NewPipe：${newPipeError?.javaClass?.simpleName} ${newPipeError?.message}（${com.hokwaicheng.teacherpodcast.potoken.PoTokenProviderImpl.lastDiag}）；直连：${lastError?.message ?: "未知"}）。" +
                 "YouTube 需要能直连的网络，检查代理/VPN 是否覆盖本 App。",
         )
     }

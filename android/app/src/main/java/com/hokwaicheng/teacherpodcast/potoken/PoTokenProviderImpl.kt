@@ -20,6 +20,7 @@ object PoTokenProviderImpl : PoTokenProvider {
     private var webPoTokenVisitorData: String? = null
     private var webPoTokenStreamingPot: String? = null
     private var webPoTokenGenerator: PoTokenGenerator? = null
+    @Volatile var lastDiag: String = "未调用"
 
     override fun getWebClientPoToken(videoId: String): PoTokenResult? {
         if (!webViewSupported || webViewBadImpl) {
@@ -27,8 +28,11 @@ object PoTokenProviderImpl : PoTokenProvider {
         }
 
         try {
-            return getWebClientPoToken(videoId = videoId, forceRecreate = false)
+            val r = getWebClientPoToken(videoId = videoId, forceRecreate = false)
+            lastDiag = "令牌生成成功"
+            return r
         } catch (e: RuntimeException) {
+            lastDiag = "令牌失败：${e.javaClass.simpleName} ${e.message} cause=${e.cause?.javaClass?.simpleName} ${e.cause?.message}"
             // RxJava's Single wraps exceptions into RuntimeErrors, so we need to unwrap them here
             when (val cause = e.cause) {
                 is BadWebViewException -> {
