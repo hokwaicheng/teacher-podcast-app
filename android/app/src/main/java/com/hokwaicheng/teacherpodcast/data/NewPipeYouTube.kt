@@ -83,6 +83,11 @@ object NewPipeYouTube {
             setRequestProperty("X-YouTube-Client-Name", "1")
             setRequestProperty("X-YouTube-Client-Version", "2.20260101.00.00")
             setRequestProperty("X-Goog-Visitor-Id", token.visitorData)
+            YouTubeAuth.cookie?.let { setRequestProperty("Cookie", it) }
+            YouTubeAuth.authorization()?.let {
+                setRequestProperty("Authorization", it)
+                setRequestProperty("X-Origin", "https://www.youtube.com")
+            }
             setRequestProperty("Origin", "https://www.youtube.com")
             setRequestProperty("Referer", "https://www.youtube.com/watch?v=$videoId")
         }

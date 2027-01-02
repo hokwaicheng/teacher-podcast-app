@@ -245,7 +245,14 @@ private fun AppRoot(state: AppState) {
                 Tab.Home -> HomeScreen(state)
                 Tab.Shows -> ShowsScreen(state)
                 Tab.Player -> PlayerScreen(state)
-                Tab.Mine -> MineScreen(state)
+                Tab.Mine -> if (state.showYouTubeLogin) {
+                    com.hokwaicheng.teacherpodcast.ui.YouTubeLoginScreen { ok ->
+                        state.youTubeLoggedIn = ok
+                        state.showYouTubeLogin = false
+                    }
+                } else {
+                    MineScreen(state)
+                }
             }
         }
     }

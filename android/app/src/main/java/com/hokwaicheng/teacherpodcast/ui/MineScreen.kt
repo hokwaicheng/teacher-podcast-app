@@ -400,6 +400,27 @@ fun MineScreen(state: AppState) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 64.dp)
+                            .clickable { state.showYouTubeLogin = true }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "YouTube 登录",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = if (state.youTubeLoggedIn) "已登录" else "未登录，点这里登",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp)
                             .clickable(enabled = !state.updateChecking) {
                                 state.checkForUpdate(manual = true)
                             }

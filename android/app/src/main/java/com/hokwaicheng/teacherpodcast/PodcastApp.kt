@@ -221,6 +221,10 @@ class AppState(context: Context) {
     var tab by mutableStateOf(Tab.Home)
     /** Mine → 播放历史 independent page (full history lives there). */
     var showHistoryPage by mutableStateOf(false)
+    var showYouTubeLogin by mutableStateOf(false)
+    var youTubeLoggedIn by mutableStateOf(
+        com.hokwaicheng.teacherpodcast.data.YouTubeAuth.isLoggedIn,
+    )
     var selectedShowUrl by mutableStateOf<String?>(null)
     var showAddDialog by mutableStateOf(false)
 
@@ -354,6 +358,7 @@ class AppState(context: Context) {
         when {
             previewResult != null -> closePreview()
             tab == Tab.Shows && selectedShowUrl != null -> selectedShowUrl = null
+            showYouTubeLogin -> showYouTubeLogin = false
             tab == Tab.Mine && showHistoryPage -> showHistoryPage = false
             tab == Tab.Player -> tab = Tab.Shows
             tab != Tab.Home -> tab = Tab.Home
@@ -551,6 +556,7 @@ class PodcastApp : Application() {
                 .components { add(OkHttpNetworkFetcherFactory()) }
                 .build()
         }
+        com.hokwaicheng.teacherpodcast.data.YouTubeAuth.init(this)
         com.hokwaicheng.teacherpodcast.data.NewPipeYouTube.init(this)
         state = AppState(this)
     }
