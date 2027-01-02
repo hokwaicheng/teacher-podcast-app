@@ -163,28 +163,81 @@ object YouTube {
         )
     }
 
-    private val CLIENTS = listOf(
-        Triple("ANDROID", "20.10.38", 35),
-        Triple("ANDROID", "19.47.53", 34),
+    private data class Client(
+        val name: String,
+        val version: String,
+        val sdk: Int,
+        val ua: String,
+        val clientId: Int,
     )
 
-    private fun resolveWithClient(
-        videoId: String,
-        client: Triple<String, String, Int>,
-    ): Pair<String, Long> {
-        val body = JSONObject()
-            .put(
+    private val CLIENTS = listOf(
+        Client("ANDROID", "20.10.38", 35, UA, 3),
+        Client(
+            "ANDROID_VR", "1.65.10", 32,
+            "com.google.android.apps.youtube.vr.oculus/1.65.10 " +
+                "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            28,
+        ),
+        Client(
+            "IOS", "20.10.4", 0,
+            "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)",
+            5,
+        ),
+        Client("ANDROID", "19.47.53", 34, UA, 3),
+    )
+
+    @Volatile
+    private var visitorData: String? = null
+
+    private fun fetchVisitorData(): String? {
+        visitorData?.let { return it }
+        return runCatching {
+            val body = JSONObject().put(
                 "context",
                 JSONObject().put(
                     "client",
                     JSONObject()
-                        .put("clientName", client.first)
-                        .put("clientVersion", client.second)
-                        .put("androidSdkVersion", client.third)
-                        .put("hl", "zh-TW")
-                        .put("gl", "TW"),
+                        .put("clientName", "ANDROID")
+                        .put("clientVersion", "20.10.38")
+                        .put("androidSdkVersion", 35),
                 ),
-            )
+            ).toString()
+            val conn = (URL("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false")
+                .openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("User-Agent", UA)
+            }
+            try {
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode != 200) return@runCatching null
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                json.optJSONObject("responseContext")?.optString("visitorData")
+                    ?.takeIf { it.isNotEmpty() }
+                    .also { visitorData = it }
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    private fun resolveWithClient(
+        videoId: String,
+        client: Client,
+    ): Pair<String, Long> {
+        val clientJson = JSONObject()
+            .put("clientName", client.name)
+            .put("clientVersion", client.version)
+            .put("hl", "zh-TW")
+            .put("gl", "TW")
+        if (client.sdk > 0) clientJson.put("androidSdkVersion", client.sdk)
+        fetchVisitorData()?.let { clientJson.put("visitorData", it) }
+        val body = JSONObject()
+            .put("context", JSONObject().put("client", clientJson))
             .put("videoId", videoId)
             .put("contentCheckOk", true)
             .put("racyCheckOk", true)
@@ -196,12 +249,24 @@ object YouTube {
             requestMethod = "POST"
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("User-Agent", UA)
+            setRequestProperty("User-Agent", client.ua)
+            setRequestProperty("X-YouTube-Client-Name", client.clientId.toString())
+            setRequestProperty("X-YouTube-Client-Version", client.version)
+            setRequestProperty("Origin", "https://www.youtube.com")
+            setRequestProperty("Referer", "https://www.youtube.com/")
         }
         try {
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             if (conn.responseCode != 200) {
-                throw IllegalStateException("YouTube 解析失败 ${conn.responseCode}")
+                val err = runCatching {
+                    conn.errorStream?.bufferedReader()?.use { it.readText() }
+                }.getOrNull().orEmpty()
+                val detail = runCatching {
+                    JSONObject(err).optJSONObject("error")?.optString("message")
+                }.getOrNull()?.takeIf { it.isNotEmpty() } ?: err.take(120)
+                throw IllegalStateException(
+                    "YouTube 解析失败 ${conn.responseCode} ${client.name}：$detail",
+                )
             }
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val status = json.optJSONObject("playabilityStatus")?.optString("status")
@@ -217,10 +282,11 @@ object YouTube {
             for (i in 0 until formats.length()) {
                 val f = formats.optJSONObject(i) ?: continue
                 val mime = f.optString("mimeType")
-                if (!mime.startsWith("audio/mp4")) continue
+                if (!mime.startsWith("audio/")) continue
                 val streamUrl = f.optString("url")
                 if (streamUrl.isEmpty()) continue
-                val bitrate = f.optInt("bitrate")
+                val bitrate = f.optInt("bitrate") +
+                    if (mime.startsWith("audio/mp4")) 1_000_000 else 0
                 if (bitrate > bestBitrate) {
                     bestBitrate = bitrate
                     bestUrl = streamUrl
