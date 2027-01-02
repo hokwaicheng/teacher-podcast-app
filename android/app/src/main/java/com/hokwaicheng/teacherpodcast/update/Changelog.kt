@@ -9,6 +9,10 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.41", "2027-01-02",
+            "YouTube 解析改走带 BotGuard 令牌的 WEB 客户端，不再被无令牌客户端先挡下。",
+        ),
+        ChangelogEntry(
             "0.3.40", "2027-01-02",
             "YouTube 失败提示带上令牌生成状态，分清是令牌没生成还是出口 IP 被盯。",
         ),
