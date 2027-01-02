@@ -32,8 +32,8 @@ android {
         applicationId = "com.hokwaicheng.teacherpodcast"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 41
-        versionName = "0.3.37"
+        versionCode = 42
+        versionName = "0.3.38"
         // Slim build: teacher's vivo X100S is arm64-v8a only.
         ndk {
             abiFilters += "arm64-v8a"
@@ -107,6 +107,12 @@ dependencies {
     // from the standard library (ponytail: no extra HTTP dependency).
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    // YouTube PO token: NewPipeExtractor + BotGuard WebView (GPL-3.0).
+    implementation(libs.newpipe.extractor)
+    implementation(libs.rxjava)
+    implementation(libs.rxandroid)
+    implementation(libs.androidx.webkit)
+    implementation(libs.nanojson)
     // Screenshot tests only (Roborazzi): render the four tabs in CI
     // for UI review. Never ships in the APK.
     testImplementation(libs.junit)

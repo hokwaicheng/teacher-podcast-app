@@ -17,6 +17,11 @@ coil = "3.7.0"
 roborazzi = "1.79.0"
 robolectric = "4.14.1"
 junit = "4.13.2"
+newpipeExtractor = "v0.27.3"
+rxjava = "3.1.12"
+rxandroid = "3.0.2"
+webkit = "1.14.0"
+nanojson = "e9d656ddb49a412a5a0a5d5ef20ca7ef09549996"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -40,6 +45,12 @@ robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-test-core = { group = "androidx.test", name = "core", version = "1.6.1" }
+
+newpipe-extractor = { group = "com.github.TeamNewPipe", name = "NewPipeExtractor", version.ref = "newpipeExtractor" }
+rxjava = { group = "io.reactivex.rxjava3", name = "rxjava", version.ref = "rxjava" }
+rxandroid = { group = "io.reactivex.rxjava3", name = "rxandroid", version.ref = "rxandroid" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+nanojson = { group = "com.github.TeamNewPipe", name = "nanojson", version.ref = "nanojson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

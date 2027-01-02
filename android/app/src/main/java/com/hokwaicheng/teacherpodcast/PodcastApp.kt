@@ -551,6 +551,7 @@ class PodcastApp : Application() {
                 .components { add(OkHttpNetworkFetcherFactory()) }
                 .build()
         }
+        com.hokwaicheng.teacherpodcast.data.NewPipeYouTube.init(this)
         state = AppState(this)
     }
 }

@@ -149,6 +149,12 @@ object YouTube {
     /** Resolve a playable audio stream URL + duration seconds. */
     fun resolveAudio(audioUrl: String): Pair<String, Long> {
         val videoId = audioUrl.removePrefix("youtube://video/")
+        try {
+            return NewPipeYouTube.resolveAudio(videoId)
+        } catch (e: Exception) {
+            // fall through to the plain InnerTube clients below
+            android.util.Log.w("YouTube", "NewPipe resolve failed", e)
+        }
         var lastError: Exception? = null
         for (client in CLIENTS) {
             try {
