@@ -32,8 +32,8 @@ android {
         applicationId = "com.hokwaicheng.teacherpodcast"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 39
-        versionName = "0.3.35"
+        versionCode = 40
+        versionName = "0.3.36"
         // Slim build: teacher's vivo X100S is arm64-v8a only.
         ndk {
             abiFilters += "arm64-v8a"
@@ -99,7 +99,6 @@ dependencies {
     // lock-screen / notification / headset controls).
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
-    implementation(libs.androidx.media3.datasource.okhttp)
     // Local cache: shows, episodes, per-episode progress.
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

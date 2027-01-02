@@ -471,7 +471,8 @@ class PlayerController(
         }
         if (player.currentMediaItem?.mediaId == episode.id &&
             player.playbackState != Player.STATE_IDLE &&
-            player.playerError == null
+            player.playerError == null &&
+            _state.value.errorMessage.isEmpty()
         ) {
             if (player.playbackState == Player.STATE_ENDED) {
                 player.seekTo(resumePositionMs(episode))
@@ -590,10 +591,25 @@ class PlayerController(
             !(episode.downloadPath.isNotEmpty() &&
                 java.io.File(episode.downloadPath).exists())
         ) {
-            _state.value = _state.value.copy(
-                buffering = false,
-                errorMessage = "这一期还没解析出音频链接，点重试或换一期。",
-            )
+            // Never error out here: resolve now, then start.
+            // (Guard alone left retry paths stuck, teacher 2027-01-02.)
+            _state.value = _state.value.copy(buffering = true, errorMessage = "")
+            scope.launch {
+                val err = withContext(Dispatchers.IO) {
+                    runCatching { resolveStream(episode.audioUrl) }
+                        .onSuccess { (stream, _) -> resolvedStreams[episode.id] = stream }
+                        .exceptionOrNull()?.message
+                }
+                if (_state.value.episodeId != episode.id) return@launch
+                if (err != null) {
+                    _state.value = _state.value.copy(
+                        buffering = false,
+                        errorMessage = "这一期解析失败：$err",
+                    )
+                } else {
+                    startItems(player, items, episode, showTitle)
+                }
+            }
             return
         }
         player.shuffleModeEnabled = false

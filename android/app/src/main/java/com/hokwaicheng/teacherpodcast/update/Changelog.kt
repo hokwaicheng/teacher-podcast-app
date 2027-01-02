@@ -9,6 +9,10 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.36", "2027-01-02",
+            "未解析时自动解析再播，不再卡在还没解析出链接；本地编译验证后发布。",
+        ),
+        ChangelogEntry(
             "0.3.35", "2027-01-02",
             "点播强制重新解析，伪链接绝不进播放器（修 unknown protocol: youtube）。",
         ),
