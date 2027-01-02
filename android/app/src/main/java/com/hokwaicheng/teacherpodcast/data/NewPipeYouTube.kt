@@ -145,6 +145,13 @@ object NewPipeYouTube {
                 request.headers().forEach { (name, values) ->
                     values.forEach { addRequestProperty(name, it) }
                 }
+                if (request.url().contains("youtube.com")) {
+                    YouTubeAuth.cookie?.let { addRequestProperty("Cookie", it) }
+                    YouTubeAuth.authorization()?.let {
+                        addRequestProperty("Authorization", it)
+                        addRequestProperty("X-Origin", "https://www.youtube.com")
+                    }
+                }
                 if (request.dataToSend() != null) doOutput = true
             }
             try {
