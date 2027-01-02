@@ -32,8 +32,8 @@ android {
         applicationId = "com.hokwaicheng.teacherpodcast"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 42
-        versionName = "0.3.38"
+        versionCode = 43
+        versionName = "0.3.39"
         // Slim build: teacher's vivo X100S is arm64-v8a only.
         ndk {
             abiFilters += "arm64-v8a"

@@ -149,10 +149,12 @@ object YouTube {
     /** Resolve a playable audio stream URL + duration seconds. */
     fun resolveAudio(audioUrl: String): Pair<String, Long> {
         val videoId = audioUrl.removePrefix("youtube://video/")
+        var newPipeError: Exception? = null
         try {
             return NewPipeYouTube.resolveAudio(videoId)
         } catch (e: Exception) {
             // fall through to the plain InnerTube clients below
+            newPipeError = e
             android.util.Log.w("YouTube", "NewPipe resolve failed", e)
         }
         var lastError: Exception? = null
@@ -164,7 +166,7 @@ object YouTube {
             }
         }
         throw IllegalStateException(
-            "YouTube 连不上（${lastError?.message ?: "未知"}）。" +
+            "YouTube 连不上（NewPipe：${newPipeError?.javaClass?.simpleName} ${newPipeError?.message}；直连：${lastError?.message ?: "未知"}）。" +
                 "YouTube 需要能直连的网络，检查代理/VPN 是否覆盖本 App。",
         )
     }

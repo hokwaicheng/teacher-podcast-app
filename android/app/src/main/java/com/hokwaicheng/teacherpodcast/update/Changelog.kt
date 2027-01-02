@@ -9,6 +9,10 @@ data class ChangelogEntry(val version: String, val date: String, val notes: Stri
 object Changelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            "0.3.39", "2027-01-02",
+            "YouTube 解析失败时显示 NewPipe 的真实错误，便于定位。",
+        ),
+        ChangelogEntry(
             "0.3.38", "2027-01-02",
             "YouTube 改走 NewPipe 解析 + BotGuard 令牌，修 400 Precondition。",
         ),
