@@ -180,6 +180,18 @@ object YouTube {
     )
 
     private val CLIENTS = listOf(
+        // TV client is known to answer on flagged IPs without a token
+        // (2026-07 reports); try it first.
+        Client(
+            "TVHTML5", "7.20260120.13.00", 0,
+            "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+            7,
+        ),
+        Client(
+            "ANDROID_MUSIC", "7.27.52", 35,
+            "com.google.android.apps.youtube.music/7.27.52 (Linux; U; Android 15) gzip",
+            21,
+        ),
         Client("ANDROID", "20.10.38", 35, UA, 3),
         Client(
             "ANDROID_VR", "1.65.10", 32,
